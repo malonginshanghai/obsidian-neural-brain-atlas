@@ -26,7 +26,7 @@ class BrainView extends ItemView {
   }
 
   getViewType() { return VIEW_TYPE_BRAIN; }
-  getDisplayText() { return '神经脑图谱'; }
+  getDisplayText() { return t('app.name'); }
   getIcon() { return 'brain'; }
 
   async onOpen() {
@@ -61,25 +61,25 @@ class BrainView extends ItemView {
         '<header class="nbg-top">' +
           '<div class="nbg-brand">' +
             '<span class="nbg-live"></span>' +
-            '<span class="nbg-brand-t">神经脑图谱</span>' +
-            '<span class="nbg-brand-e">NEURAL BRAIN ATLAS</span>' +
+            '<span class="nbg-brand-t">' + esc(t('app.name')) + '</span>' +
+            '<span class="nbg-brand-e">' + esc(t('brand.sub')) + '</span>' +
           '</div>' +
           '<div class="nbg-searchwrap">' +
             '<svg class="nbg-sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg>' +
-            '<input class="nbg-search" type="text" placeholder="搜索知识点 / 标签…" spellcheck="false" autocomplete="off"/>' +
+            '<input class="nbg-search" type="text" placeholder="' + esc(t('search.placeholder')) + '" spellcheck="false" autocomplete="off"/>' +
             '<span class="nbg-searchcount"></span>' +
           '</div>' +
           '<div class="nbg-btns">' +
-            '<button class="nbg-btn" data-act="fit" title="重置 3D 视角并全览">全览</button>' +
-            '<button class="nbg-btn nbg-btn-on" data-act="pulse" title="神经放电开关">放电</button>' +
-            '<button class="nbg-btn" data-act="rescan" title="重新扫描知识库">重扫</button>' +
+            '<button class="nbg-btn" data-act="fit" title="' + esc(t('btn.fit.tip')) + '">' + esc(t('btn.fit')) + '</button>' +
+            '<button class="nbg-btn' + (this.plugin.settings.pulseEnabled ? ' nbg-btn-on' : '') + '" data-act="pulse" title="' + esc(t('btn.pulse.tip')) + '">' + esc(t('btn.pulse')) + '</button>' +
+            '<button class="nbg-btn" data-act="rescan" title="' + esc(t('btn.rescan.tip')) + '">' + esc(t('btn.rescan')) + '</button>' +
           '</div>' +
         '</header>' +
         '<div class="nbg-body">' +
           '<aside class="nbg-side nbg-left"></aside>' +
           '<div class="nbg-stage">' +
             '<div class="nbg-tip" hidden></div>' +
-            '<div class="nbg-hint">拖拽旋转 3D 视角 · Shift+拖拽平移 · 滚轮缩放 · 单击选中 · 双击打开</div>' +
+            '<div class="nbg-hint">' + esc(t('hint')) + '</div>' +
             '<div class="nbg-vault">' + esc(vaultName) + '</div>' +
           '</div>' +
           '<aside class="nbg-side nbg-right"></aside>' +
@@ -107,7 +107,7 @@ class BrainView extends ItemView {
         btn.classList.toggle('nbg-btn-on', this.plugin.settings.pulseEnabled);
       } else if (act === 'rescan') {
         this.rebuild(true);
-        new Notice('神经脑图谱：已重新扫描知识库');
+        new Notice(t('notice.rescanned'));
       }
     });
 
@@ -119,7 +119,7 @@ class BrainView extends ItemView {
         const countEl = this.contentEl.querySelector('.nbg-searchcount');
         if (!q.trim()) { this._searchHits = []; countEl.textContent = ''; if (this.renderer) this.renderer.setSearch(''); return; }
         this._searchHits = this.renderer ? this.renderer.setSearch(q) : [];
-        countEl.textContent = this._searchHits.length ? this._searchHits.length + ' 个匹配' : '无匹配';
+        countEl.textContent = this._searchHits.length ? tn('search.hits', this._searchHits.length) : t('search.none');
       }, 140);
     });
     this._searchEl.addEventListener('keydown', (e) => {
@@ -202,6 +202,16 @@ class BrainView extends ItemView {
     }));
   }
 
+  // 界面语言切换后：重建骨架与渲染器（保留当前选中的笔记）
+  relocalize() {
+    if (!this._stage) return;
+    if (this.renderer) { this.renderer.destroy(); this.renderer = null; }
+    this._buildShell();
+    this._mountRenderer();
+    this._mounted = false;
+    this.rebuild(true);
+  }
+
   _checkResolvedGrow() {
     if (!this.data || this.data.notReady) { this.rebuild(true); return; }
     const meta = this.app.metadataCache || {};
@@ -214,7 +224,7 @@ class BrainView extends ItemView {
     const d = buildBrainData(this.app, this.plugin.settings);
     if (!d || d.notReady) {
       if (!this._leftEl) return;
-      this._leftEl.innerHTML = '<div class="nbg-card"><div class="nbg-ct"><span>正在索引知识库…</span></div><div class="nbg-footnote">等待 Obsidian 解析链接关系</div></div>';
+      this._leftEl.innerHTML = '<div class="nbg-card"><div class="nbg-ct"><span>' + esc(t('index.title')) + '</span></div><div class="nbg-footnote">' + esc(t('index.sub')) + '</div></div>';
       return;
     }
     layoutBrain(d);
@@ -250,29 +260,32 @@ class BrainView extends ItemView {
     let h = '';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>知识库总览</span><em>' + esc((this.app.vault.getName && this.app.vault.getName()) || 'VAULT') + '</em></div>' +
+      '<div class="nbg-ct"><span>' + t('left.overview') + '</span><em>' + esc((this.app.vault.getName && this.app.vault.getName()) || t('left.vault')) + '</em></div>' +
       '<div class="nbg-kpi-grid">' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.totalNotes) + '</b><span>知识点</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.totalLinks) + '</b><span>突触连接</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.uniqueTags) + '</b><span>知识标签</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.avgDeg) + '</b><span>平均连接</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.isolated) + '</b><span>孤立神经元</span></div>' +
-        '<div class="nbg-kpi"><b>' + cov + '%</b><span>连接覆盖率</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.totalNotes) + '</b><span>' + t('kpi.notes') + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.totalLinks) + '</b><span>' + t('kpi.links') + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.uniqueTags) + '</b><span>' + t('kpi.tags') + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.avgDeg) + '</b><span>' + t('kpi.avg') + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.isolated) + '</b><span>' + t('kpi.isolated') + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + cov + t('num.pct') + '</b><span>' + t('kpi.coverage') + '</span></div>' +
       '</div>' +
       '<div class="nbg-bar"><i style="width:' + cov + '%"></i></div>' +
-      '<div class="nbg-footnote">双链覆盖率 ' + Math.round(st.coverageReal * 100) + '% · 近 7 天更新 ' + st.recent7 + ' 篇<br>显性双链 ' + fmtNum(st.realLinks) + ' · 同标共激活 ' + fmtNum(st.inferredLinks) + '</div>' +
+      '<div class="nbg-footnote">' + t('left.footnote', {
+        real: Math.round(st.coverageReal * 100), recent: st.recent7,
+        links: fmtNum(st.realLinks), inferred: fmtNum(st.inferredLinks),
+      }) + '</div>' +
     '</section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>实时神经活动</span><span class="nbg-live-tag">LIVE</span></div>' +
-      '<div class="nbg-mrow"><span>放电脉冲</span><b class="nbg-rt-rate">—</b></div>' +
-      '<div class="nbg-mrow"><span>活跃神经元</span><b class="nbg-rt-active">0</b></div>' +
-      '<div class="nbg-mrow"><span>传导中冲动</span><b class="nbg-rt-pulse">0</b></div>' +
-      '<div class="nbg-mrow"><span>脑区激活</span><b>' + st.regionsUsed + ' / ' + REGIONS.length + '</b></div>' +
+      '<div class="nbg-ct"><span>' + t('live.title') + '</span><span class="nbg-live-tag">' + t('live.tag') + '</span></div>' +
+      '<div class="nbg-mrow"><span>' + t('live.rate') + '</span><b class="nbg-rt-rate">—</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('live.active') + '</span><b class="nbg-rt-active">0</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('live.pulses') + '</span><b class="nbg-rt-pulse">0</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('live.regions') + '</span><b>' + st.regionsUsed + ' / ' + REGIONS.length + '</b></div>' +
     '</section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>脑区功能区</span><em>' + REGIONS.length + ' REGIONS</em></div>' +
+      '<div class="nbg-ct"><span>' + t('regions.title') + '</span><em>' + t('regions.unit', { n: REGIONS.length }) + '</em></div>' +
       '<div class="nbg-regions">';
     for (const rs of d.regionStats) {
       const pct = Math.round(rs.count / maxCount * 100);
@@ -288,10 +301,10 @@ class BrainView extends ItemView {
 
     if (d.topTags && d.topTags.length) {
       h += '<section class="nbg-card">' +
-        '<div class="nbg-ct"><span>高频知识标签</span><em>TOP TAGS</em></div>' +
+        '<div class="nbg-ct"><span>' + t('tags.title') + '</span><em>' + t('tags.sub') + '</em></div>' +
         '<div class="nbg-chips">';
       for (const pair of d.topTags.slice(0, 12)) {
-        h += '<button class="nbg-chip" data-tag="' + esc(pair[0]) + '" title="搜索该标签">' + esc(pair[0]) + '<em>' + pair[1] + '</em></button>';
+        h += '<button class="nbg-chip" data-tag="' + esc(pair[0]) + '" title="' + esc(t('tags.tip')) + '">' + esc(pair[0]) + '<em>' + pair[1] + '</em></button>';
       }
       h += '</div></section>';
     }
@@ -324,7 +337,7 @@ class BrainView extends ItemView {
     const rateEl = this._leftEl.querySelector('.nbg-rt-rate');
     const actEl = this._leftEl.querySelector('.nbg-rt-active');
     const pulEl = this._leftEl.querySelector('.nbg-rt-pulse');
-    if (rateEl) rateEl.textContent = this.plugin.settings.pulseEnabled ? this.plugin.settings.pulseRate + ' 次/秒' : '已暂停';
+    if (rateEl) rateEl.textContent = this.plugin.settings.pulseEnabled ? t('live.rate.value', { n: this.plugin.settings.pulseRate }) : t('live.paused');
     if (actEl) actEl.textContent = String(this.renderer.flash.size);
     if (pulEl) pulEl.textContent = String(this.renderer.pulses.length);
   }
@@ -372,23 +385,23 @@ class BrainView extends ItemView {
 
     let h = '';
     h += '<div class="nbg-dhead">' +
-      '<button class="nbg-linkbtn" data-act="back">← 全览</button>' +
+      '<button class="nbg-linkbtn" data-act="back">' + t('detail.back') + '</button>' +
       '<span class="nbg-badge" style="--c:' + rs.color + '"><i style="background:' + rs.color + '"></i>' + esc(rs.name) + ' · ' + esc(rs.en) + '</span>' +
     '</div>';
     h += '<h2 class="nbg-dtitle">' + esc(node.title) + '</h2>';
     h += '<div class="nbg-dpath" title="' + esc(node.path) + '">' + esc(node.path) + '</div>';
     h += '<div class="nbg-dm">' +
-      '<div><b>' + node.inD + '</b><span>入链</span></div>' +
-      '<div><b>' + node.outD + '</b><span>出链</span></div>' +
-      '<div><b>' + node.deg + '</b><span>总突触</span></div>' +
-      '<div><b data-words>' + (cachedWords == null ? '…' : fmtNum(cachedWords)) + '</b><span>字数</span></div>' +
+      '<div><b>' + node.inD + '</b><span>' + t('detail.in') + '</span></div>' +
+      '<div><b>' + node.outD + '</b><span>' + t('detail.out') + '</span></div>' +
+      '<div><b>' + node.deg + '</b><span>' + t('detail.total') + '</span></div>' +
+      '<div><b data-words>' + (cachedWords == null ? '…' : fmtNum(cachedWords)) + '</b><span>' + t('detail.words') + '</span></div>' +
     '</div>';
-    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">功能定位 · ' + esc(rs.role) + '</div>';
+    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">' + t('detail.role') + esc(rs.role) + '</div>';
     if (node.secondary && REGION_MAP[node.secondary]) {
       const s2 = REGION_MAP[node.secondary];
-      h += '<div class="nbg-dmeta">协同脑区：<span style="color:' + s2.color + '">' + esc(s2.name) + '</span> · 最后修改 ' + timeAgo(node.mtime) + '</div>';
+      h += '<div class="nbg-dmeta">' + t('detail.secondary') + '<span style="color:' + s2.color + '">' + esc(s2.name) + '</span> · ' + t('detail.modified') + timeAgo(node.mtime) + '</div>';
     } else {
-      h += '<div class="nbg-dmeta">最后修改 ' + timeAgo(node.mtime) + '</div>';
+      h += '<div class="nbg-dmeta">' + t('detail.modified') + timeAgo(node.mtime) + '</div>';
     }
     if (dispTags.length) {
       h += '<div class="nbg-chips nbg-chips2">';
@@ -396,16 +409,16 @@ class BrainView extends ItemView {
       h += '</div>';
     }
     h += '<div class="nbg-actions2">' +
-      '<button class="nbg-btn nbg-btn-primary" data-act="open">打开笔记</button>' +
-      '<button class="nbg-btn" data-act="focus">居中聚焦</button>' +
+      '<button class="nbg-btn nbg-btn-primary" data-act="open">' + t('detail.open') + '</button>' +
+      '<button class="nbg-btn" data-act="focus">' + t('detail.focus') + '</button>' +
     '</div>';
 
-    h += '<div class="nbg-ct nbg-ct2"><span>传出突触</span><em>' + outLinks.length + '</em></div>';
-    h += '<div class="nbg-connlist">' + (outLinks.length ? outLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">该神经元尚未向外传导</div>') + '</div>';
-    h += '<div class="nbg-ct nbg-ct2"><span>传入突触</span><em>' + inLinks.length + '</em></div>';
-    h += '<div class="nbg-connlist">' + (inLinks.length ? inLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">尚未被其他神经元引用</div>') + '</div>';
-    h += '<div class="nbg-ct nbg-ct2"><span>共激活突触</span><em>' + inferLinks.length + '</em></div>';
-    h += '<div class="nbg-connlist">' + (inferLinks.length ? inferLinks.slice(0, 24).map(c => this._connItem(c.n, 0, '#' + c.tag)).join('') : '<div class="nbg-empty">无同标签共激活连接</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + t('detail.out.title') + '</span><em>' + outLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (outLinks.length ? outLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">' + t('detail.out.empty') + '</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + t('detail.in.title') + '</span><em>' + inLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (inLinks.length ? inLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">' + t('detail.in.empty') + '</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + t('detail.co.title') + '</span><em>' + inferLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (inferLinks.length ? inferLinks.slice(0, 24).map(c => this._connItem(c.n, 0, '#' + c.tag)).join('') : '<div class="nbg-empty">' + t('detail.co.empty') + '</div>') + '</div>';
 
     this._rightEl.innerHTML = h;
     this._flashWordCount(node);
@@ -415,29 +428,29 @@ class BrainView extends ItemView {
     const d = this.data;
     let h = '';
     h += '<div class="nbg-dhead">' +
-      '<button class="nbg-linkbtn" data-act="back">← 全览</button>' +
+      '<button class="nbg-linkbtn" data-act="back">' + t('detail.back') + '</button>' +
       '<span class="nbg-badge" style="--c:' + rs.color + '"><i style="background:' + rs.color + '"></i>' + esc(rs.en) + '</span>' +
     '</div>';
     h += '<h2 class="nbg-dtitle" style="color:' + rs.color + '">' + esc(rs.name) + '</h2>';
     h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">' + esc(rs.role) + '</div>';
     h += '<div class="nbg-rdesc">' + esc(rs.desc) + '</div>';
     h += '<div class="nbg-dm">' +
-      '<div><b>' + rs.count + '</b><span>知识点</span></div>' +
-      '<div><b>' + fmtNum(rs.internal) + '</b><span>内部突触</span></div>' +
-      '<div><b>' + fmtNum(rs.external) + '</b><span>跨区投射</span></div>' +
-      '<div><b>' + rs.avgDeg + '</b><span>平均连接</span></div>' +
+      '<div><b>' + rs.count + '</b><span>' + t('region.notes') + '</span></div>' +
+      '<div><b>' + fmtNum(rs.internal) + '</b><span>' + t('region.internal') + '</span></div>' +
+      '<div><b>' + fmtNum(rs.external) + '</b><span>' + t('region.external') + '</span></div>' +
+      '<div><b>' + fmtDec(rs.avgDeg) + '</b><span>' + t('region.avg') + '</span></div>' +
     '</div>';
     if (rs.topTags.length) {
-      h += '<div class="nbg-ct nbg-ct2"><span>区域高频标签</span><em>TOP TAGS</em></div><div class="nbg-chips nbg-chips2">';
+      h += '<div class="nbg-ct nbg-ct2"><span>' + t('region.tags') + '</span><em>' + t('tags.sub') + '</em></div><div class="nbg-chips nbg-chips2">';
       for (const pair of rs.topTags) h += '<span class="nbg-tag" style="border-color:' + rgba(rs.color, 0.35) + '">#' + esc(pair[0]) + '<em>' + pair[1] + '</em></span>';
       h += '</div>';
     }
-    h += '<div class="nbg-ct nbg-ct2"><span>区域代表神经元</span><em>TOP NODES</em></div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + t('region.top') + '</span><em>' + t('region.top.sub') + '</em></div>';
     h += '<div class="nbg-connlist nbg-connlist-tall">';
     for (const n of rs.topNodes) {
       h += '<button class="nbg-conn" data-node="' + n.id + '"><i style="background:' + rs.color + '"></i><span class="nbg-conname">' + esc(n.title) + '</span><em>' + n.deg + '</em></button>';
     }
-    if (!rs.topNodes.length) h += '<div class="nbg-empty">该区域暂无知识点</div>';
+    if (!rs.topNodes.length) h += '<div class="nbg-empty">' + t('region.empty') + '</div>';
     h += '</div>';
     this._rightEl.innerHTML = h;
   }
@@ -446,7 +459,7 @@ class BrainView extends ItemView {
     const d = this.data, st = d.stats;
     let h = '';
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>核心枢纽</span><em>TOP HUBS</em></div>' +
+      '<div class="nbg-ct"><span>' + t('ov.hubs') + '</span><em>' + t('ov.hubs.sub') + '</em></div>' +
       '<div class="nbg-hubs">';
     d.hubs.slice(0, 8).forEach(function (n, i) {
       h += '<button class="nbg-item" data-node="' + n.id + '">' +
@@ -459,7 +472,7 @@ class BrainView extends ItemView {
     h += '</div></section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>最近进化</span><em>RECENT</em></div>' +
+      '<div class="nbg-ct"><span>' + t('ov.recent') + '</span><em>' + t('ov.recent.sub') + '</em></div>' +
       '<div class="nbg-hubs">';
     d.recent.slice(0, 8).forEach(function (n) {
       h += '<button class="nbg-item" data-node="' + n.id + '">' +
@@ -471,25 +484,20 @@ class BrainView extends ItemView {
     h += '</div></section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>网络拓扑</span><em>TOPOLOGY</em></div>' +
-      '<div class="nbg-mrow"><span>显性突触（wikilink）</span><b>' + fmtNum(st.realLinks) + '</b></div>' +
-      '<div class="nbg-mrow"><span>共激活突触（同标签）</span><b>' + fmtNum(st.inferredLinks) + '</b></div>' +
-      '<div class="nbg-mrow"><span>脑内突触（同区）</span><b>' + fmtNum(st.internal) + '</b></div>' +
-      '<div class="nbg-mrow"><span>跨区神经投射</span><b>' + fmtNum(st.cross) + '</b></div>' +
-      '<div class="nbg-mrow"><span>突触 / 神经元</span><b>' + st.avgDeg + '</b></div>' +
-      '<div class="nbg-mrow"><span>最大枢纽连接度</span><b>' + (d.hubs[0] ? d.hubs[0].deg : 0) + '</b></div>' +
-      '<div class="nbg-mrow"><span>孤立神经元占比</span><b>' + (st.totalNotes ? Math.round(st.isolated / st.totalNotes * 100) : 0) + '%</b></div>' +
+      '<div class="nbg-ct"><span>' + t('ov.topology') + '</span><em>' + t('ov.topology.sub') + '</em></div>' +
+      '<div class="nbg-mrow"><span>' + t('topo.real') + '</span><b>' + fmtNum(st.realLinks) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('topo.inferred') + '</span><b>' + fmtNum(st.inferredLinks) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('topo.internal') + '</span><b>' + fmtNum(st.internal) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('topo.cross') + '</span><b>' + fmtNum(st.cross) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('topo.ratio') + '</span><b>' + fmtDec(st.avgDeg) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('topo.maxhub') + '</span><b>' + (d.hubs[0] ? d.hubs[0].deg : 0) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + t('topo.isolated') + '</span><b>' + (st.totalNotes ? Math.round(st.isolated / st.totalNotes * 100) : 0) + t('num.pct') + '</b></div>' +
     '</section>';
 
     h += '<section class="nbg-card nbg-guide">' +
-      '<div class="nbg-ct"><span>操作指南</span><em>GUIDE</em></div>' +
-      '<div class="nbg-guide-row"><kbd>拖拽</kbd> —— 旋转 3D 大脑与神经元云</div>' +
-      '<div class="nbg-guide-row"><kbd>单击</kbd> 神经元 —— 查看详情、高亮它的突触</div>' +
-      '<div class="nbg-guide-row"><kbd>双击</kbd> 神经元 —— 直接打开对应笔记</div>' +
-      '<div class="nbg-guide-row"><kbd>单击</kbd> 左侧脑区 —— 查看该功能区画像</div>' +
-      '<div class="nbg-guide-row"><kbd>拖拽</kbd> —— 旋转 3D 视角；<kbd>Shift+拖拽</kbd> 平移；<kbd>滚轮</kbd> 缩放</div>' +
-      '<div class="nbg-guide-row"><kbd>搜索</kbd> —— 高亮匹配的知识点</div>' +
-    '</section>';
+      '<div class="nbg-ct"><span>' + t('guide.title') + '</span><em>' + t('guide.sub') + '</em></div>';
+    for (let gi = 1; gi <= 6; gi++) h += '<div class="nbg-guide-row">' + t('guide.' + gi) + '</div>';
+    h += '</section>';
 
     this._rightEl.innerHTML = h;
   }
@@ -536,7 +544,7 @@ class BrainView extends ItemView {
 
   openNodeFile(node) {
     const f = this.app.vault.getAbstractFileByPath(node.path);
-    if (!f) { new Notice('未找到笔记文件：' + node.path); return; }
+    if (!f) { new Notice(t('notice.notfound') + node.path); return; }
     const leaf = this.app.workspace.getLeaf(false);
     if (leaf && leaf.openFile) leaf.openFile(f, { active: true });
   }
@@ -566,7 +574,7 @@ class BrainView extends ItemView {
     this._tipEl.hidden = false;
     this._tipEl.innerHTML =
       '<div class="nbg-tip-title">' + esc(node.title) + '</div>' +
-      '<div class="nbg-tip-meta"><i style="background:' + rs.color + '"></i>' + esc(rs.name) + ' · ' + node.deg + ' 个突触' + (node.deg === 0 ? '（孤立）' : '') + '</div>';
+      '<div class="nbg-tip-meta"><i style="background:' + rs.color + '"></i>' + esc(rs.name) + ' · ' + tn('tip.synapses', node.deg) + (node.deg === 0 ? t('tip.isolated') : '') + '</div>';
     this._moveTip(e);
   }
 
