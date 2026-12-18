@@ -62,7 +62,8 @@ push_retry() {
   local ref="$1" ok=0 i
   for i in 1 2 3 4 5; do
     if git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -f "$PUSH_URL" "$ref" 2>&1 | sed "s/${TOKEN}/***/g" | tail -3; then :; fi
-    if [ "$(GIT_TERMINAL_PROMPT=0 git ls-remote "$PUSH_URL" "$ref" 2>/dev/null | wc -l | tr -d ' ')" != "0" ]; then ok=1; break; fi
+    local probe="$ref"; [ "$ref" = "HEAD:main" ] && probe="refs/heads/main"
+    if [ "$(GIT_TERMINAL_PROMPT=0 git ls-remote "$PUSH_URL" "$probe" 2>/dev/null | wc -l | tr -d ' ')" != "0" ]; then ok=1; break; fi
     echo "    推送 $ref 第 $i 次失败，重试…"; sleep 3
   done
   [ "$ok" = "1" ] || { echo "推送 $ref 失败（网络到 github.com 不稳定）"; return 1; }
