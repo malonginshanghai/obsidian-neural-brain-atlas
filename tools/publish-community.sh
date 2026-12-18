@@ -58,8 +58,17 @@ git tag -f "$VERSION" >/dev/null
 git remote remove origin 2>/dev/null || true
 git remote add origin "https://github.com/$LOGIN/$REPO.git"
 PUSH_URL="https://x-access-token:${TOKEN}@github.com/$LOGIN/$REPO.git"
-git push -q -f "$PUSH_URL" "HEAD:main" 2>&1 | sed "s/${TOKEN}/***/g"
-git push -q -f "$PUSH_URL" "refs/tags/$VERSION" 2>&1 | sed "s/${TOKEN}/***/g" || true
+push_retry() {
+  local ref="$1" ok=0 i
+  for i in 1 2 3 4 5; do
+    if git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 push -f "$PUSH_URL" "$ref" 2>&1 | sed "s/${TOKEN}/***/g" | tail -3; then :; fi
+    if [ "$(GIT_TERMINAL_PROMPT=0 git ls-remote "$PUSH_URL" "$ref" 2>/dev/null | wc -l | tr -d ' ')" != "0" ]; then ok=1; break; fi
+    echo "    推送 $ref 第 $i 次失败，重试…"; sleep 3
+  done
+  [ "$ok" = "1" ] || { echo "推送 $ref 失败（网络到 github.com 不稳定）"; return 1; }
+}
+push_retry "HEAD:main" || exit 1
+push_retry "refs/tags/$VERSION" || true
 # 清理带 token 的 remote，避免 token 落盘在 .git/config
 git remote set-url origin "https://github.com/$LOGIN/$REPO.git"
 
