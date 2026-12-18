@@ -35,22 +35,29 @@ function esc(s) {
 }
 function fmtNum(n) {
   if (n == null || isNaN(n)) return '—';
-  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, t('num.sep'));
+}
+// 小数（如平均连接 3.2）按当前语言的小数点显示
+function fmtDec(n) {
+  if (n == null || isNaN(n)) return '—';
+  return String(n).replace('.', t('num.dec'));
 }
 function timeAgo(ts) {
   if (!ts) return '—';
   const d = Date.now() - ts;
-  if (d < 60000) return '刚刚';
-  if (d < 3600000) return Math.floor(d / 60000) + ' 分钟前';
-  if (d < 86400000) return Math.floor(d / 3600000) + ' 小时前';
-  if (d < 86400000 * 30) return Math.floor(d / 86400000) + ' 天前';
+  if (d < 60000) return t('time.now');
+  if (d < 3600000) return t('time.min', { n: Math.floor(d / 60000) });
+  if (d < 86400000) return t('time.hour', { n: Math.floor(d / 3600000) });
+  if (d < 86400000 * 30) return t('time.day', { n: Math.floor(d / 86400000) });
   const dt = new Date(ts);
-  return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+  const y = dt.getFullYear(), m = String(dt.getMonth() + 1).padStart(2, '0'), day = String(dt.getDate()).padStart(2, '0');
+  return t('date.order') === 'dmy' ? day + '/' + m + '/' + y : y + '-' + m + '-' + day;
 }
 function countWords(text) {
   if (!text) return 0;
   const cjk = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
-  const latin = (text.match(/[A-Za-z0-9_]+/g) || []).length;
+  // 含带重音的拉丁字母（é è ç œ …），否则 “préfrontal” 会被拆成两个词
+  const latin = (text.match(/[A-Za-z0-9_\u00C0-\u024F]+/g) || []).length;
   return cjk + latin;
 }
 // 椭圆内向日葵螺旋取点（黄金角）

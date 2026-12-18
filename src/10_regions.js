@@ -107,38 +107,105 @@ const DISPLAY_HIDE_TAGS = new Set([
   'pdf', 'md', 'rtf', 'html', '无扩展名', '主题页',
 ]);
 
+// 法语关键词：与界面语言无关，始终参与分类（笔记的语言不一定等于界面语言）。
+// 匹配时不区分大小写和重音，并自动兼容以 s 结尾的复数。
+const REGION_KEYWORDS_FR = {
+  prefrontal: ['planification', 'planning', 'objectif', 'décision', 'stratégie', 'budget', 'bilan', 'rétrospective', 'réunion', 'compte-rendu', 'procédure', 'processus', 'méthode', 'organisation', 'gestion de projet', 'projet', 'tâche', 'todo', 'roadmap', 'feuille de route', 'juridique', 'contrat', 'recrutement', 'management', 'productivité', 'priorité', 'checklist', 'rapport'],
+  motor: ['automatisation', 'automation', 'script', 'développement', 'programmation', 'code', 'frontend', 'backend', 'agent', 'llm', 'ia', 'intelligence artificielle', 'workflow', 'plugin', 'déploiement', 'devops', 'scraping', 'javascript', 'typescript', 'python', 'logiciel', 'dev'],
+  parietal: ['données', 'data', 'analyse', 'statistique', 'tableau de bord', 'dashboard', 'reporting', 'excel', 'tableur', 'comptabilité', 'finance', 'vente', 'commerce', 'e-commerce', 'logistique', 'stock', 'inventaire', 'achat', 'fournisseur', 'client', 'crm', 'facture', 'facturation', 'commande', 'base de données', 'business', 'marché', 'économie'],
+  temporal: ['langue', 'langage', 'écriture', 'rédaction', 'lecture', 'livre', 'littérature', 'apprentissage', 'formation', 'cours', 'éducation', 'étude', 'communication', 'marketing', 'contenu', 'article', 'blog', 'newsletter', 'traduction', 'vocabulaire', 'grammaire', 'prompt', 'citation', 'philosophie', 'histoire'],
+  occipital: ['design', 'graphisme', 'visuel', 'image', 'photo', 'photographie', 'vidéo', 'illustration', 'dessin', 'logo', 'affiche', 'diaporama', 'présentation', 'powerpoint', 'typographie', 'couleur', 'maquette', 'ui', 'ux', 'art'],
+  limbic: ['émotion', 'vie', 'famille', 'santé', 'médecine', 'sport', 'voyage', 'cuisine', 'recette', 'investissement', 'finances personnelles', 'bourse', 'crypto', 'jeu', 'jeux', 'film', 'série', 'musique', 'loisir', 'journal', 'humeur', 'bien-être', 'méditation', 'enfant', 'souvenir', 'psychologie', 'relation', 'gratitude'],
+  cerebellum: ['infrastructure', 'serveur', 'réseau', 'réseaux', 'sécurité', 'cybersécurité', 'pentest', 'administration système', 'sysadmin', 'linux', 'windows', 'docker', 'kubernetes', 'sauvegarde', 'backup', 'stockage', 'monitoring', 'supervision', 'pare-feu', 'firewall', 'mot de passe', 'mots de passe', 'identifiant', 'vpn', 'virtualisation', 'machine virtuelle', 'homelab', 'hébergement', 'maintenance'],
+  brainstem: ['divers', 'archive', 'index', 'sommaire', 'inbox', 'boîte de réception', 'non classé', 'à trier', 'à classer', 'brouillon', 'modèle', 'template'],
+};
+
+// 小写 + 去重音（é → e），让 “Décision” 与 “decision” 等价
+function foldText(s) {
+  return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+// 拆成以空格分隔的拉丁词串（两端补空格），用于整词匹配
+function wordHay(folded) {
+  return ' ' + folded.replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+}
+function wordHit(hay, lw) {
+  return hay.indexOf(' ' + lw + ' ') !== -1 || hay.indexOf(' ' + lw + 's ') !== -1;
+}
+
 const REGION_MAP = {};
-REGIONS.forEach((r, i) => { r.index = i; r.rgb = hexToRgb(r.color); REGION_MAP[r.id] = r; });
+REGIONS.forEach((r, i) => {
+  r.index = i; r.rgb = hexToRgb(r.color); REGION_MAP[r.id] = r;
+  // 预编译关键词。纯拉丁关键词（API / BI / projet …）按整词匹配：
+  // 子串匹配会让 “bien” 命中 BI、“rapide” 命中 API，西文笔记因此被随机归类。
+  // 含中日韩字符的关键词保持原有的子串匹配。
+  r.kwBase = r.keywords.concat(REGION_KEYWORDS_FR[r.id] || []).map(compileKeyword);
+  r.kw = r.kwBase;
+});
+
+function compileKeyword(entry) {
+  const raw = Array.isArray(entry) ? entry[0] : entry;
+  const kw = foldText(raw);
+  const latin = !/[^\x00-\x7f]/.test(kw);
+  return { raw: raw, w: Array.isArray(entry) ? entry[1] : 12, kw: kw, latin: latin, lw: latin ? wordHay(kw).trim() : '' };
+}
+
+// 用户自定义关键词的权重高于内置关键词（12），保证用户的选择优先
+const CUSTOM_KEYWORD_WEIGHT = 16;
+
+// "a, b; c" / 换行 → ['a', 'b', 'c']（去掉开头的 #，去重）
+function parseKeywordList(text) {
+  const out = [];
+  String(text == null ? '' : text).split(/[,;\n]/).forEach((s) => {
+    const k = s.replace(/^\s*#/, '').trim();
+    if (k && out.indexOf(k) === -1) out.push(k);
+  });
+  return out;
+}
+
+/**
+ * 应用用户自定义关键词：{ regionId: "mot1, mot2" }
+ * 自定义关键词追加在内置关键词之后，权重更高。
+ */
+function setCustomKeywords(map) {
+  map = map || {};
+  for (const r of REGIONS) {
+    const custom = parseKeywordList(map[r.id]).map((k) => compileKeyword([k, CUSTOM_KEYWORD_WEIGHT]));
+    r.kw = custom.length ? r.kwBase.concat(custom) : r.kwBase;
+  }
+}
 
 /**
  * 根据标签 / 标题 / 路径判断笔记所属脑区
  * @returns {{region:string, secondary:string|null, scores:Object}}
  */
 function classifyNote(tags, title, path) {
-  const cleanTags = [];
+  const cleanTags = [], tagWords = [];
   if (Array.isArray(tags)) {
     for (const raw of tags) {
       const t = String(raw == null ? '' : raw).replace(/^#/, '').trim();
-      if (t && !CLASSIFY_IGNORE_TAGS.has(t)) cleanTags.push(t.toLowerCase());
+      if (t && !CLASSIFY_IGNORE_TAGS.has(t)) {
+        const f = foldText(t);
+        cleanTags.push(f);
+        tagWords.push(wordHay(f));
+      }
     }
   }
-  const tp = (String(title || '') + ' ' + String(path || '')).toLowerCase();
+  const tp = foldText(String(title || '') + ' ' + String(path || ''));
+  const tpWords = wordHay(tp);
   const scores = {};
   let best = null, bestScore = 0;
   for (const r of REGIONS) {
     // 每个区域得分 = 最强标签权重 + 其余命中标签的微弱加成（避免“标签多就赢”）
     let maxW = 0, extra = 0;
-    for (const kwEntry of r.keywords) {
-      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
-      const kwW = Array.isArray(kwEntry) ? kwEntry[1] : 12;
-      const kw = kwRaw.toLowerCase();
+    for (const k of r.kw) {
       let hitW = 0;
-      for (const t of cleanTags) {
-        if (t === kw) { hitW = kwW; break; }
+      for (let i = 0; i < cleanTags.length; i++) {
+        if (cleanTags[i] === k.kw || (k.latin && tagWords[i] === ' ' + k.lw + ' ')) { hitW = k.w; break; }
       }
       if (!hitW) {
-        for (const t of cleanTags) {
-          if (t.length >= 2 && t.includes(kw)) { hitW = Math.max(3, Math.round(kwW / 2)); break; }
+        for (let i = 0; i < cleanTags.length; i++) {
+          const hit = k.latin ? wordHit(tagWords[i], k.lw) : (cleanTags[i].length >= 2 && cleanTags[i].includes(k.kw));
+          if (hit) { hitW = Math.max(3, Math.round(k.w / 2)); break; }
         }
       }
       if (hitW) {
@@ -148,11 +215,10 @@ function classifyNote(tags, title, path) {
     }
     // 标题/路径弱信号：最多 +1.5
     let tpBonus = 0, tpCount = 0;
-    for (const kwEntry of r.keywords) {
+    for (const k of r.kw) {
       if (tpCount >= 2) break;
-      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
-      if (kwRaw.length < 2) continue;
-      if (tp.indexOf(kwRaw.toLowerCase()) !== -1) { tpBonus += 0.75; tpCount++; }
+      if (k.raw.length < 2) continue;
+      if (k.latin ? wordHit(tpWords, k.lw) : tp.indexOf(k.kw) !== -1) { tpBonus += 0.75; tpCount++; }
     }
     let s = maxW ? maxW + extra + tpBonus * 0.5 : tpBonus;
     if (s <= 0) continue;
@@ -171,5 +237,5 @@ function classifyNote(tags, title, path) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { REGIONS: REGIONS, classifyNote: classifyNote, CLASSIFY_IGNORE_TAGS: CLASSIFY_IGNORE_TAGS, DISPLAY_HIDE_TAGS: DISPLAY_HIDE_TAGS };
+  module.exports = { REGIONS: REGIONS, classifyNote: classifyNote, setCustomKeywords: setCustomKeywords,CLASSIFY_IGNORE_TAGS: CLASSIFY_IGNORE_TAGS, DISPLAY_HIDE_TAGS: DISPLAY_HIDE_TAGS };
 }

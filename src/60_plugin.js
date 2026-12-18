@@ -11,11 +11,26 @@ class BrainSettingTab extends PluginSettingTab {
   display() {
     const c = this.containerEl;
     c.empty();
-    c.createEl('h2', { text: '神经脑图谱 · 设置' });
+    c.createEl('h2', { text: t('set.title') });
 
     new Setting(c)
-      .setName('神经放电速度')
-      .setDesc('每秒新生成的神经冲动数量（0 - 40）')
+      .setName(t('set.lang'))
+      .setDesc(t('set.lang.desc'))
+      .addDropdown((d) => d
+        .addOption('auto', t('set.lang.auto'))
+        .addOption('zh', '中文')
+        .addOption('fr', 'Français')
+        .setValue(this.plugin.settings.language || 'auto')
+        .onChange((v) => {
+          this.plugin.settings.language = v;
+          this.plugin.saveSettings();
+          this.plugin.applyLocale();
+          this.display();
+        }));
+
+    new Setting(c)
+      .setName(t('set.rate'))
+      .setDesc(t('set.rate.desc'))
       .addSlider((s) => s
         .setLimits(0, 40, 1)
         .setValue(this.plugin.settings.pulseRate)
@@ -27,9 +42,9 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('启用神经放电')
-      .setDesc('关闭后画布静止，仅显示静态神经图谱')
-      .addToggle((t) => t
+      .setName(t('set.pulse'))
+      .setDesc(t('set.pulse.desc'))
+      .addToggle((tg) => tg
         .setValue(!!this.plugin.settings.pulseEnabled)
         .onChange((v) => {
           this.plugin.settings.pulseEnabled = v;
@@ -38,9 +53,9 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('显示脑区名称')
-      .setDesc('在 3D 画布上标注各功能脑区（前额叶 / 顶叶 / 颞叶 / 枕叶 / 小脑 / 脑干 / 运动皮层 / 边缘系统）')
-      .addToggle((t) => t
+      .setName(t('set.labels'))
+      .setDesc(t('set.labels.desc'))
+      .addToggle((tg) => tg
         .setValue(!!this.plugin.settings.showLabels)
         .onChange((v) => {
           this.plugin.settings.showLabels = v;
@@ -49,9 +64,9 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('同标签共激活突触')
-      .setDesc('为同一标签下的知识点自动建立弱连接（每个知识点最多 3 条），让没有被 wikilink 连接的知识点也融入神经网络')
-      .addToggle((t) => t
+      .setName(t('set.infer'))
+      .setDesc(t('set.infer.desc'))
+      .addToggle((tg) => tg
         .setValue(this.plugin.settings.inferLinks !== false)
         .onChange((v) => {
           this.plugin.settings.inferLinks = v;
@@ -60,8 +75,8 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('突触连线亮度')
-      .setDesc('0.2 很淡 · 1 标准 · 2 明亮')
+      .setName(t('set.dim'))
+      .setDesc(t('set.dim.desc'))
       .addSlider((s) => s
         .setLimits(0.2, 2, 0.1)
         .setValue(this.plugin.settings.linkDim)
@@ -73,20 +88,43 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('排除文件夹')
-      .setDesc('不参与图谱的文件夹路径前缀，多个用英文逗号分隔（如：Templates, 归档）')
-      .addText((t) => t
-        .setPlaceholder('Templates, 归档')
+      .setName(t('set.excl'))
+      .setDesc(t('set.excl.desc'))
+      .addText((tx) => tx
+        .setPlaceholder(t('set.excl.ph'))
         .setValue(this.plugin.settings.excludedFolders || '')
         .onChange((v) => {
           this.plugin.settings.excludedFolders = v;
           this.plugin.saveSettings();
         }));
 
+    // ---- 自定义关键词：每个脑区一个输入框 ----
+    c.createEl('h3', { text: t('set.kw.title') });
+    c.createEl('p', { text: t('set.kw.desc'), cls: 'setting-item-description' });
+    const custom = this.plugin.settings.customKeywords || {};
+    for (const r of REGIONS) {
+      new Setting(c)
+        .setName(r.name)
+        .setDesc(r.role)
+        .addTextArea((ta) => {
+          ta.setPlaceholder(t('set.kw.ph'))
+            .setValue(custom[r.id] || '')
+            .onChange((v) => {
+              const map = Object.assign({}, this.plugin.settings.customKeywords || {});
+              if (v.trim()) map[r.id] = v; else delete map[r.id];
+              this.plugin.settings.customKeywords = map;
+              this.plugin.saveSettings();
+              this.plugin.scheduleKeywordRebuild();
+            });
+          ta.inputEl.rows = 2;
+          ta.inputEl.style.width = '100%';
+        });
+    }
+
     new Setting(c)
-      .setName('启动时自动打开')
-      .setDesc('打开 Obsidian 后自动在新标签页呈现神经脑图谱')
-      .addToggle((t) => t
+      .setName(t('set.auto'))
+      .setDesc(t('set.auto.desc'))
+      .addToggle((tg) => tg
         .setValue(!!this.plugin.settings.autoOpen)
         .onChange((v) => {
           this.plugin.settings.autoOpen = v;
@@ -94,13 +132,13 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('重新扫描知识库')
-      .setDesc('立即按最新笔记重建大脑神经图谱')
+      .setName(t('set.rescan'))
+      .setDesc(t('set.rescan.desc'))
       .addButton((b) => b
-        .setButtonText('重新扫描')
+        .setButtonText(t('set.rescan.btn'))
         .onClick(() => {
           this.plugin.rebuildOpenViews();
-          new Notice('神经脑图谱：已重新扫描知识库');
+          new Notice(t('notice.rescanned'));
         }));
   }
 }
@@ -108,23 +146,25 @@ class BrainSettingTab extends PluginSettingTab {
 class NeuralBrainPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
+    setLocale(this.settings.language); // 须在注册命令 / 图标之前确定界面语言
+    setCustomKeywords(this.settings.customKeywords);
     this._register(); // 供视图调用
 
     this.registerView(VIEW_TYPE_BRAIN, (leaf) => new BrainView(leaf, this));
 
-    this.addRibbonIcon('brain', '打开神经脑图谱', () => this.activateView());
+    this.addRibbonIcon('brain', t('cmd.open'), () => this.activateView());
 
     this.addCommand({
       id: 'open-neural-brain-graph',
-      name: '打开神经脑图谱',
+      name: t('cmd.open'),
       callback: () => this.activateView(),
     });
     this.addCommand({
       id: 'rescan-neural-brain-graph',
-      name: '重新扫描并重建神经脑图谱',
+      name: t('cmd.rescan'),
       callback: () => {
         this.rebuildOpenViews();
-        new Notice('神经脑图谱：已重新扫描知识库');
+        new Notice(t('notice.rescanned'));
       },
     });
     this.addSettingTab(new BrainSettingTab(this.app, this));
@@ -140,6 +180,7 @@ class NeuralBrainPlugin extends Plugin {
   _register() {}
 
   onunload() {
+    if (this._kwTimer) clearTimeout(this._kwTimer);
     // Obsidian 会自动回收 registerView 注册的视图
   }
 
@@ -173,6 +214,22 @@ class NeuralBrainPlugin extends Plugin {
         });
       }
     }
+  }
+
+  // 切换界面语言：已打开的图谱立即以新语言重绘
+  applyLocale() {
+    setLocale(this.settings.language);
+    for (const v of this.getBrainViews()) v.relocalize();
+  }
+
+  // 自定义关键词变更：停止输入 0.6 秒后重新分类，避免每敲一个字就重建
+  scheduleKeywordRebuild() {
+    if (this._kwTimer) clearTimeout(this._kwTimer);
+    this._kwTimer = setTimeout(() => {
+      this._kwTimer = null;
+      setCustomKeywords(this.settings.customKeywords);
+      this.rebuildOpenViews();
+    }, 600);
   }
 
   rebuildOpenViews() {

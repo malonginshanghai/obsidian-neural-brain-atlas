@@ -30,8 +30,8 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 | Single click | Select neuron — details in the right panel |
 | Double click | Open the note |
 | Click a region row (left) | Region profile |
-| `全览` button | Reset 3D camera and fit the whole brain |
-| `放电` button | Toggle firing animation |
+| `全览` / `Vue globale` button | Reset 3D camera and fit the whole brain |
+| `放电` / `Influx` button | Toggle firing animation |
 | Search box | Highlight matching notes/tags, `Enter` selects the best match |
 
 ![Node detail](docs/screenshots/node-detail.jpg)
@@ -39,7 +39,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 ## How it works
 
 1. **Data** — reads `metadataCache.resolvedLinks`, tags, titles and file stats through Obsidian's public API.
-2. **Classification** — weighted tag scoring (`src/10_regions.js`) assigns each note to one primary region and an optional secondary region.
+2. **Classification** — weighted keyword scoring on tags, titles and paths (`src/10_regions.js`) assigns each note to one primary region and an optional secondary region.
 3. **3D layout** — golden-angle spiral inside each region's ellipse plus a deterministic depth inside the brain volume (`src/30_layout.js`).
 4. **Rendering** — static layer is rendered off-screen only when data, camera or zoom changes (≈ 8–11 ms for 2,400 nodes / 16,500 synapses); animated pulses, flashes and rings run at 60 fps on a separate pass (`src/40_canvas.js`).
 
@@ -55,6 +55,16 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 - **Excluded folders**
 - **Auto-open on startup**
 - **Rescan vault**
+- **Interface language** (Automatic / 中文 / Français)
+- **Custom keywords** — one field per region: your own comma-separated keywords (tags, title or folder words). They outrank the built-in keywords, and the atlas is reclassified as soon as you stop typing
+
+## Languages
+
+The interface is available in **Chinese** (default) and **French**. *Automatic* follows Obsidian's own language setting: French when Obsidian is in French, Chinese otherwise. The language can also be forced in the plugin settings; open atlas views switch immediately, command names and the ribbon tooltip after restarting Obsidian.
+
+All interface strings live in `src/02_i18n.js`. To add a language, add one table to `LOCALES` (interface strings) and one to `REGION_L10N` (region names, roles and descriptions), then map the language code in `resolveLocale()`. Missing keys fall back to Chinese.
+
+Notes are classified by keyword. Besides the original Chinese keywords, `src/10_regions.js` carries a French list (`REGION_KEYWORDS_FR`) that is always active, whatever the interface language. Latin-script keywords (`API`, `BI`, `projet`…) match whole words only, ignoring case and accents, so that `bien` or `rapide` no longer count as `BI` or `API`.
 
 ## Installation
 

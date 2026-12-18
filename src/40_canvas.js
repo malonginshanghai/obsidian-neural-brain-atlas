@@ -744,7 +744,7 @@ class BrainRenderer {
       const depth = clamp((rs.pz + DEPTH_SPAN * 0.9) / (DEPTH_SPAN * 1.5), 0.45, 1);
       const lx = rs.px + (r.ldx || 0) * k;
       const ly = rs.py + (r.ldy || 0) * k;
-      const en1 = String(rs.en || '').split(' ')[0];
+      const en1 = r.short || String(rs.en || '').split(' ')[0];
 
       // 椭圆边界上的连接点（从标签指向脑区）
       const ddx = lx - rs.px, ddy = ly - rs.py;
@@ -772,7 +772,7 @@ class BrainRenderer {
       try { ctx.letterSpacing = '1.7px'; } catch (e) { /* 旧内核忽略 */ }
       const w1 = ctx.measureText(en1).width;
       ctx.font = '600 9.5px ' + FONT_ZH;
-      const subText = rs.name + '  ·  ' + rs.count + ' NODES';
+      const subText = rs.name + '  ·  ' + rs.count + ' ' + t('canvas.nodes');
       const w2 = ctx.measureText(subText).width;
       const pw = Math.max(w1, w2) + 20;
       ctx.fillStyle = 'rgba(2,7,15,0.66)';
