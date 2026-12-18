@@ -477,7 +477,7 @@ function buildBrainData(app, settings) {
 // 30_layout.js  —  脑区布局（3D 体积）+ 突触曲线
 //   · x / y：脑区椭圆内的黄金角螺旋
 //   · z：在脑体积内按深度分布（由脑轮廓厚度约束，形成前后景）
-//   · 大脑轮廓保持固定基准（z=0 平面），神经元在轮廓内做 3D 透视
+//   · 神经元按 z 深度铺开在 3D 脑壳体积内
 // ============================================================================
 
 // 脑轮廓在 (x, y) 处的半厚度（近似椭球体：中央最厚，边缘收窄）
@@ -545,7 +545,7 @@ function layoutBrain(data) {
 }
 // ============================================================================
 // 40_canvas.js  —  大脑神经图谱 3D Canvas 渲染引擎
-//   ├─ 固定层：大脑轮廓（不随 3D 视角旋转，始终锚定在脑形基准上）
+//   ├─ 3D 脑壳：切片环 + 经线骨架 + 小脑/脑干 线框（与神经元云共用相机，随拖拽旋转）
 //   ├─ 静态层（离屏，视角/视口变化时重绘）：
 //   │     3D 透视投影 → 按深度分带 → 突触连线 + 发光神经元 + 脑区标签
 //   └─ 动态层（每帧）：神经脉冲 / 节点放电 / 涟漪 / 高亮（全部走 3D 投影坐标）
@@ -759,7 +759,7 @@ class BrainRenderer {
         if (Math.abs(dx) + Math.abs(dy) > 3) this._dragMoved = true;
         if (this._dragMoved) {
           if (this._dragMode === 'rotate') {
-            // 拖拽旋转 3D 视角（大脑固定轮廓不动，神经元云绕中心旋转）
+            // 拖拽旋转 3D 视角（脑壳与神经元云一起绕中心旋转）
             this.cam.yaw = clamp(this._camStart.yaw + dx * 0.0062, -1.35, 1.35);
             this.cam.pitch = clamp(this._camStart.pitch + dy * 0.0046, -0.72, 0.72);
           } else {
@@ -897,139 +897,205 @@ class BrainRenderer {
     this._staticDirty = true;
   }
 
-  // ------------------------------------------------------------------ 固定脑轮廓
-  _ensureBrainPaths() {
-    if (this.brainPaths) return;
-    const or = new Path2D();
-    // 大脑皮层外轮廓（侧视图，左侧为前额叶）
-    or.moveTo(176, 330);
-    or.bezierCurveTo(160, 268, 198, 196, 262, 152);
-    or.bezierCurveTo(310, 118, 372, 96, 448, 92);
-    or.bezierCurveTo(540, 86, 620, 104, 690, 142);
-    or.bezierCurveTo(760, 178, 812, 226, 840, 292);
-    or.bezierCurveTo(858, 340, 846, 400, 800, 440);
-    or.bezierCurveTo(764, 470, 720, 486, 682, 480);
-    or.bezierCurveTo(648, 476, 622, 498, 600, 520);
-    or.bezierCurveTo(570, 548, 520, 556, 468, 540);
-    or.bezierCurveTo(420, 526, 372, 520, 318, 534);
-    or.bezierCurveTo(262, 548, 208, 512, 184, 458);
-    or.bezierCurveTo(166, 416, 168, 372, 176, 330);
-    or.closePath();
-
-    // 脑回 / 脑沟纹理
-    const gyri = [
-      [205, 300, 240, 270, 300, 265, 340, 288],
-      [215, 350, 255, 320, 310, 325, 350, 350],
-      [228, 398, 270, 368, 320, 372, 366, 392],
-      [236, 432, 268, 420, 300, 428, 330, 450],
-      [330, 160, 348, 210, 345, 262, 362, 300],
-      [420, 122, 432, 180, 450, 230, 438, 285],
-      [510, 112, 508, 170, 520, 220, 508, 264],
-      [600, 130, 610, 185, 596, 240, 612, 290],
-      [470, 330, 520, 300, 580, 305, 628, 336],
-      [480, 366, 525, 340, 585, 348, 624, 372],
-      [690, 210, 706, 262, 702, 310, 722, 360],
-      [755, 230, 760, 280, 752, 330, 764, 380],
-      [430, 420, 452, 450, 500, 462, 548, 444],
-      [400, 458, 450, 480, 505, 488, 560, 470],
-      [500, 300, 520, 340, 560, 356, 596, 336],
-      [640, 400, 670, 420, 700, 420, 736, 402],
-      [300, 200, 318, 180, 344, 178, 366, 196],
+  // ------------------------------------------------------------------ 3D 全息脑壳
+  _ensureBrainShell() {
+    if (this.shell) return;
+    // 大脑皮层外轮廓：11 段三次贝塞尔 → 采样为闭合三维曲线（z=0 赤道面）
+    const segs = [
+      [176, 330, 160, 268, 198, 196, 262, 152],
+      [262, 152, 310, 118, 372, 96, 448, 92],
+      [448, 92, 540, 86, 620, 104, 690, 142],
+      [690, 142, 760, 178, 812, 226, 840, 292],
+      [840, 292, 858, 340, 846, 400, 800, 440],
+      [800, 440, 764, 470, 720, 486, 682, 480],
+      [682, 480, 648, 476, 622, 498, 600, 520],
+      [600, 520, 570, 548, 520, 556, 468, 540],
+      [468, 540, 420, 526, 372, 520, 318, 534],
+      [318, 534, 262, 548, 208, 512, 184, 458],
+      [184, 458, 166, 416, 168, 372, 176, 330],
     ];
-    const gyriP = new Path2D();
-    for (const g of gyri) {
-      gyriP.moveTo(g[0], g[1]);
-      gyriP.bezierCurveTo(g[2], g[3], g[4], g[5], g[6], g[7]);
+    const STEPS = 11;
+    const outline = [];
+    for (const g of segs) {
+      for (let j = 0; j < STEPS; j++) {
+        const t = j / STEPS, u = 1 - t;
+        outline.push({
+          x: u * u * u * g[0] + 3 * u * u * t * g[2] + 3 * u * t * t * g[4] + t * t * t * g[6],
+          y: u * u * u * g[1] + 3 * u * u * t * g[3] + 3 * u * t * t * g[5] + t * t * t * g[7],
+        });
+      }
     }
-
-    // 小脑
-    const cereb = new Path2D();
-    cereb.ellipse(722, 506, 96, 58, 0.04, 0, TAU);
-    const cerebLines = new Path2D();
-    for (let i = -2; i <= 2; i++) {
-      const y = 506 + i * 17;
-      const half = Math.sqrt(Math.max(0.05, 1 - Math.pow((y - 506) / 58, 2))) * 88;
-      cerebLines.moveTo(722 - half, y);
-      cerebLines.quadraticCurveTo(722, y + 9, 722 + half, y + 1);
-    }
-
-    // 脑干
-    const stem = new Path2D();
-    stem.moveTo(512, 474);
-    stem.bezierCurveTo(512, 540, 514, 590, 512, 636);
-    stem.bezierCurveTo(510, 670, 514, 690, 524, 704);
-    stem.quadraticCurveTo(545, 712, 566, 704);
-    stem.bezierCurveTo(576, 690, 580, 670, 578, 636);
-    stem.bezierCurveTo(576, 590, 578, 540, 578, 474);
-    stem.closePath();
-    const stemLines = new Path2D();
-    stemLines.moveTo(533, 500); stemLines.bezierCurveTo(531, 560, 533, 620, 532, 690);
-    stemLines.moveTo(557, 500); stemLines.bezierCurveTo(555, 560, 557, 620, 558, 690);
-
-    this.brainPaths = { outline: or, gyri: gyriP, cereb: cereb, cerebLines: cerebLines, stem: stem, stemLines: stemLines };
+    // 经线骨架：沿轮廓均匀挑 18 个点，各自在 z 方向绕成一条半椭圆弧
+    const ribIdx = [];
+    const ribStep = Math.max(1, Math.round(outline.length / 18));
+    for (let i = 0; i < outline.length; i += ribStep) ribIdx.push(i);
+    this.shell = {
+      cx: 512, cy: 342, D: 205, outline: outline, ribIdx: ribIdx,
+      cereb: { cx: 720, cy: 506, rx: 96, ry: 58, rz: 74 },
+      stem: { x0: 545, x1: 552, y0: 468, y1: 704, r0: 40, r1: 24 },
+    };
   }
 
+  _setCam() {
+    const yaw = this.cam.yaw, pitch = this.cam.pitch;
+    this._cy = Math.cos(yaw); this._sy = Math.sin(yaw);
+    this._cp = Math.cos(pitch); this._sp = Math.sin(pitch);
+  }
+
+  _projPoint(x, y, z) {
+    const x0 = x - SCENE_CX, y0 = y - SCENE_CY;
+    const x1 = x0 * this._cy + z * this._sy;
+    const z1 = -x0 * this._sy + z * this._cy;
+    const y2 = y0 * this._cp - z1 * this._sp;
+    const z2 = y0 * this._sp + z1 * this._cp;
+    const k = CAM_FOCAL / Math.max(CAM_FOCAL * 0.45, CAM_FOCAL - z2);
+    return [SCENE_CX + x1 * k, SCENE_CY + y2 * k, z2];
+  }
+
+  // 3D 全息脑壳：切片环 + 经线骨架 + 小脑椭球 + 脑干线框，全部走同一台 3D 相机
   paintBrain(ctx) {
-    this._ensureBrainPaths();
-    const bp = this.brainPaths;
+    this._ensureBrainShell();
+    const sh = this.shell;
+    this._setCam();
+    const outline = sh.outline, N = outline.length;
 
-    // 脑干
+    // ---- 1) 切片：沿 z 方向按 θ 切出 9 层轮廓环（法线缩放 cosθ，z = D·sinθ） ----
+    const sliceDefs = [-1.20, -0.86, -0.52, -0.18, 0, 0.18, 0.52, 0.86, 1.20];
+    const slices = [];
+    for (const th of sliceDefs) {
+      const sc = Math.max(0.06, Math.cos(th)), z = sh.D * Math.sin(th);
+      const proj = [];
+      let zsum = 0;
+      for (let i = 0; i < N; i++) {
+        const p = outline[i];
+        const q = this._projPoint(sh.cx + (p.x - sh.cx) * sc, sh.cy + (p.y - sh.cy) * sc, z);
+        proj.push(q); zsum += q[2];
+      }
+      slices.push({ th: th, zavg: zsum / N, proj: proj });
+    }
+    slices.sort((a, b) => a.zavg - b.zavg); // 远 → 近
+
+    const tracePoly = (ctx, pts, close) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      if (close) ctx.closePath();
+    };
+
+    // ---- 2) 玻璃脑体：切片由远及近叠色 ----
+    for (const sl of slices) {
+      tracePoly(ctx, sl.proj, true);
+      const front = clamp((sl.zavg + 260) / 520, 0, 1);
+      ctx.fillStyle = 'rgba(10,26,52,' + (0.045 + 0.075 * front).toFixed(3) + ')';
+      ctx.fill();
+    }
+
+    // ---- 3) 经线骨架（连接各切片对应点，形成体积感） ----
+    const ribBack = new Path2D(), ribFront = new Path2D();
+    const RIB_STEPS = 10;
+    for (const idx of sh.ribIdx) {
+      const p = outline[idx];
+      const tmp = [];
+      let zsum = 0;
+      for (let k = 0; k <= RIB_STEPS; k++) {
+        const th = -1.42 + (2.84 * k) / RIB_STEPS;
+        const sc = Math.cos(th), z = sh.D * Math.sin(th);
+        const q = this._projPoint(sh.cx + (p.x - sh.cx) * sc, sh.cy + (p.y - sh.cy) * sc, z);
+        tmp.push(q); zsum += q[2];
+      }
+      const dest = (zsum / tmp.length) >= 0 ? ribFront : ribBack;
+      dest.moveTo(tmp[0][0], tmp[0][1]);
+      for (let i = 1; i < tmp.length; i++) dest.lineTo(tmp[i][0], tmp[i][1]);
+    }
     ctx.save();
-    const stemG = ctx.createLinearGradient(500, 480, 600, 716);
-    stemG.addColorStop(0, '#0b1628'); stemG.addColorStop(1, '#060f1c');
-    ctx.fillStyle = stemG;
-    ctx.shadowColor = 'rgba(70,140,255,0.30)'; ctx.shadowBlur = 16;
-    ctx.fill(bp.stem);
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(120,170,240,0.28)'; ctx.lineWidth = 1.3; ctx.stroke(bp.stem);
-    ctx.strokeStyle = 'rgba(120,170,240,0.12)'; ctx.lineWidth = 1; ctx.stroke(bp.stemLines);
+    ctx.lineWidth = 0.85;
+    ctx.strokeStyle = 'rgba(105,160,250,0.10)';
+    ctx.stroke(ribBack);
+    ctx.strokeStyle = 'rgba(132,186,255,0.185)';
+    ctx.stroke(ribFront);
     ctx.restore();
 
-    // 大脑皮层底座（半透明玻璃脑，3D 神经元云在其内部与前方浮现）
+    // ---- 4) 切片环：越靠前越亮，赤道环单独加辉光 ----
     ctx.save();
-    const g = ctx.createRadialGradient(470, 300, 40, 500, 320, 440);
-    g.addColorStop(0, 'rgba(16,34,60,0.62)');
-    g.addColorStop(0.55, 'rgba(10,22,42,0.50)');
-    g.addColorStop(1, 'rgba(5,12,24,0.34)');
-    ctx.fillStyle = g;
-    ctx.shadowColor = 'rgba(56,140,255,0.36)'; ctx.shadowBlur = 30;
-    ctx.fill(bp.outline);
+    for (const sl of slices) {
+      if (sl.th === 0) continue;
+      tracePoly(ctx, sl.proj, true);
+      const front = clamp((sl.zavg + 280) / 560, 0, 1);
+      const a = 0.09 + 0.24 * Math.pow(front, 1.5);
+      ctx.strokeStyle = 'rgba(120,176,255,' + a.toFixed(3) + ')';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+    const eq = slices.find(sl => sl.th === 0);
+    if (eq) {
+      ctx.save();
+      tracePoly(ctx, eq.proj, true);
+      const front = clamp((eq.zavg + 280) / 560, 0, 1);
+      ctx.strokeStyle = 'rgba(140,198,255,' + (0.34 + 0.24 * front).toFixed(3) + ')';
+      ctx.lineWidth = 1.7;
+      ctx.shadowColor = 'rgba(70,150,255,0.85)';
+      ctx.shadowBlur = 13;
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
 
-    // 轮廓描边（固定全息轮廓）
+    // ---- 5) 小脑椭球线框 ----
+    const ce = sh.cereb;
+    const ceP = new Path2D();
+    const RING = 26;
+    for (const lat of [-1.02, -0.52, 0, 0.52, 1.02]) {
+      const rr = Math.cos(lat), yy = ce.cy + ce.ry * Math.sin(lat);
+      for (let k = 0; k <= RING; k++) {
+        const ph = (k / RING) * TAU;
+        const q = this._projPoint(ce.cx + ce.rx * rr * Math.cos(ph), yy, ce.rz * rr * Math.sin(ph));
+        if (k === 0) ceP.moveTo(q[0], q[1]); else ceP.lineTo(q[0], q[1]);
+      }
+      ceP.closePath();
+    }
+    for (let j = 0; j < 6; j++) {
+      const ph = (j / 6) * TAU;
+      for (let k = 0; k <= 14; k++) {
+        const lat = -1.45 + (2.9 * k) / 14;
+        const q = this._projPoint(ce.cx + ce.rx * Math.cos(lat) * Math.cos(ph), ce.cy + ce.ry * Math.sin(lat), ce.rz * Math.cos(lat) * Math.sin(ph));
+        if (k === 0) ceP.moveTo(q[0], q[1]); else ceP.lineTo(q[0], q[1]);
+      }
+    }
     ctx.save();
-    ctx.strokeStyle = 'rgba(124,186,255,0.62)';
-    ctx.lineWidth = 1.9;
-    ctx.shadowColor = 'rgba(80,160,255,0.8)'; ctx.shadowBlur = 12;
-    ctx.stroke(bp.outline);
+    ctx.strokeStyle = 'rgba(120,175,255,0.28)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke(ceP);
     ctx.restore();
 
-    // 脑回纹理
+    // ---- 6) 脑干线框（沿 y 收窄的圆管） ----
+    const st = sh.stem;
+    const stP = new Path2D();
+    const SRING = 22;
+    const stemAt = (t) => {
+      const y = st.y0 + (st.y1 - st.y0) * t;
+      return { y: y, cx: st.x0 + (st.x1 - st.x0) * t, r: st.r0 + (st.r1 - st.r0) * t };
+    };
+    for (let i = 0; i <= 8; i++) {
+      const o = stemAt(i / 8);
+      for (let k = 0; k <= SRING; k++) {
+        const a = (k / SRING) * TAU;
+        const q = this._projPoint(o.cx + o.r * 0.92 * Math.cos(a), o.y, o.r * 0.96 * Math.sin(a));
+        if (k === 0) stP.moveTo(q[0], q[1]); else stP.lineTo(q[0], q[1]);
+      }
+      stP.closePath();
+    }
+    for (let j = 0; j < 6; j++) {
+      const a = (j / 6) * TAU;
+      for (let k = 0; k <= 10; k++) {
+        const o = stemAt(k / 10);
+        const q = this._projPoint(o.cx + o.r * 0.92 * Math.cos(a), o.y, o.r * 0.96 * Math.sin(a));
+        if (k === 0) stP.moveTo(q[0], q[1]); else stP.lineTo(q[0], q[1]);
+      }
+    }
     ctx.save();
-    ctx.strokeStyle = 'rgba(120,170,255,0.115)';
-    ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-    ctx.stroke(bp.gyri);
-    ctx.strokeStyle = 'rgba(120,170,255,0.05)';
-    ctx.lineWidth = 4.2;
-    ctx.stroke(bp.gyri);
-    ctx.restore();
-
-    // 小脑
-    ctx.save();
-    const cg = ctx.createRadialGradient(710, 496, 10, 722, 506, 110);
-    cg.addColorStop(0, 'rgba(14,30,54,0.62)'); cg.addColorStop(1, 'rgba(6,14,28,0.40)');
-    ctx.fillStyle = cg;
-    ctx.shadowColor = 'rgba(60,130,255,0.26)'; ctx.shadowBlur = 16;
-    ctx.fill(bp.cereb);
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(124,186,255,0.42)'; ctx.lineWidth = 1.6; ctx.stroke(bp.cereb);
-    ctx.strokeStyle = 'rgba(140,190,255,0.17)'; ctx.lineWidth = 1.1; ctx.stroke(bp.cerebLines);
-    ctx.restore();
-
-    // 脑干中线
-    ctx.save();
-    ctx.strokeStyle = 'rgba(150,200,255,0.09)'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(545, 490); ctx.lineTo(545, 712); ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,175,250,0.26)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke(stP);
     ctx.restore();
   }
 
@@ -1082,7 +1148,7 @@ class BrainRenderer {
     ctx.translate(v.x, v.y);
     ctx.scale(v.s, v.s);
 
-    // 固定轮廓（不参与 3D 旋转）
+    // 3D 全息脑壳（随相机旋转）
     this.paintBrain(ctx);
 
     if (d && !d.notReady) {
@@ -2133,7 +2199,7 @@ class BrainView extends ItemView {
 
     h += '<section class="nbg-card nbg-guide">' +
       '<div class="nbg-ct"><span>操作指南</span><em>GUIDE</em></div>' +
-      '<div class="nbg-guide-row"><kbd>拖拽</kbd> 神经元云 —— 绕固定脑轮廓旋转 3D 视角</div>' +
+      '<div class="nbg-guide-row"><kbd>拖拽</kbd> —— 旋转 3D 大脑与神经元云</div>' +
       '<div class="nbg-guide-row"><kbd>单击</kbd> 神经元 —— 查看详情、高亮它的突触</div>' +
       '<div class="nbg-guide-row"><kbd>双击</kbd> 神经元 —— 直接打开对应笔记</div>' +
       '<div class="nbg-guide-row"><kbd>单击</kbd> 左侧脑区 —— 查看该功能区画像</div>' +

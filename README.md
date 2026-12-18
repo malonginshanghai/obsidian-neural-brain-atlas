@@ -8,11 +8,11 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 
 ## Features
 
-- **Fixed 3D brain silhouette** — a holographic side-view brain outline (cortex, gyri, cerebellum, brainstem) stays anchored in place as the reference frame, while the knowledge cloud lives inside it in 3D perspective.
+- **3D holographic brain shell** — the cortex outline, ribbed wireframe slices, cerebellum ellipsoid and brainstem tube are projected through the same 3D camera as the neurons, so the entire shell rotates and tilts with the knowledge cloud.
 - **Automatic functional regions** — notes are classified by their tags, titles and paths into 8 functional areas: Prefrontal Cortex, Motor Cortex, Parietal Lobe, Temporal Lobe, Occipital Lobe, Limbic System, Cerebellum and Brainstem.
 - **3D neural network** — explicit `[[wikilinks]]` become curved synapses; optional co-activation links connect notes sharing a tag. Everything is rendered with real 3D projection: depth-sorted layers, perspective scaling, depth fog and bloom.
 - **Firing pulses** — action potentials travel along synapses with glowing trails, trigger node flashes, ripple rings and branching chain reactions. A random region bursts into activity every few seconds.
-- **3D interaction** — drag to orbit the neuron cloud around the fixed brain outline, `Shift` + drag (or right-drag) to pan, scroll to zoom.
+- **3D interaction** — drag to orbit the whole 3D brain (shell and neuron cloud rotate together), `Shift` + drag (or right-drag) to pan, scroll to zoom.
 - **Left panel — vault vitals** — notes, synapses, tags, average connections, isolated neurons, link coverage, live firing telemetry, region distribution with counts, top tags.
 - **Right panel — insights & details** — top hubs, recently updated notes, network topology; click any neuron or region to inspect inbound/outbound/co-activation synapses, tags, word count and jump straight to the note.
 - **Search, filter, live rebuild** — search notes or tags to highlight matches; click a region to focus it; the atlas rebuilds incrementally about a second after your vault changes.
@@ -23,7 +23,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 
 | Action | Result |
 | --- | --- |
-| Drag on canvas | Orbit the 3D neuron cloud (brain outline stays fixed) |
+| Drag on canvas | Orbit the whole 3D brain — shell and neuron cloud rotate together |
 | `Shift` + drag / right-drag | Pan the view |
 | Mouse wheel | Zoom |
 | Hover a neuron | Tooltip and highlight of its synapses |

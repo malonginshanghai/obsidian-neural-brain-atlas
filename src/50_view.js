@@ -483,7 +483,7 @@ class BrainView extends ItemView {
 
     h += '<section class="nbg-card nbg-guide">' +
       '<div class="nbg-ct"><span>操作指南</span><em>GUIDE</em></div>' +
-      '<div class="nbg-guide-row"><kbd>拖拽</kbd> 神经元云 —— 绕固定脑轮廓旋转 3D 视角</div>' +
+      '<div class="nbg-guide-row"><kbd>拖拽</kbd> —— 旋转 3D 大脑与神经元云</div>' +
       '<div class="nbg-guide-row"><kbd>单击</kbd> 神经元 —— 查看详情、高亮它的突触</div>' +
       '<div class="nbg-guide-row"><kbd>双击</kbd> 神经元 —— 直接打开对应笔记</div>' +
       '<div class="nbg-guide-row"><kbd>单击</kbd> 左侧脑区 —— 查看该功能区画像</div>' +
