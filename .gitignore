@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+demo/data.js
+demo/sample-vault/
+shots/
+release/
+*.zip

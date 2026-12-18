@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Neural Brain Atlas · offline harness</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #050a14; overflow: hidden; }
+  #view-content { height: 100vh; width: 100vw; display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+<div id="view-content" class="view-content nbg-root"></div>
+<script src="data.js"></script>
+<script>
+// ---- Obsidian 运行时最小替身（仅用于离线视觉调试）----
+window.__OBS = {
+  Plugin: class Plugin {},
+  ItemView: class ItemView {
+    constructor(leaf) {
+      this.leaf = leaf;
+      this.contentEl = document.getElementById('view-content');
+      this.app = window.__APP;
+    }
+    registerEvent() { return {}; }
+    registerInterval() { return 0; }
+  },
+  Setting: class Setting {},
+  PluginSettingTab: class PluginSettingTab {},
+  Notice: function (msg) { console.log('[Notice] ' + msg); },
+  getAllTags: function (cache) { return (cache && cache.tags || []).map(function (t) { return '#' + t; }); },
+};
+window.require = function (name) { return name === 'obsidian' ? window.__OBS : {}; };
+</script>
+<script src="../main.js"></script>
+<script>
+(function () {
+  var F = window.__NB_FIXTURE;
+  var cacheByPath = new Map();
+  var files = F.files.map(function (f) {
+    cacheByPath.set(f.path, { tags: f.tags });
+    return { path: f.path, basename: f.basename, stat: { mtime: f.mtime, ctime: f.ctime } };
+  });
+  var app = {
+    vault: {
+      getName: function () { return F.vaultName; },
+      getMarkdownFiles: function () { return files; },
+      getAbstractFileByPath: function (p) { for (var i = 0; i < files.length; i++) if (files[i].path === p) return files[i]; return null; },
+      cachedRead: function () { return Promise.resolve('知识神经系统 '.repeat(120)); },
+      on: function () { return {}; },
+    },
+    metadataCache: {
+      resolvedLinks: F.resolved,
+      getFileCache: function (file) { return cacheByPath.get(file.path); },
+      on: function () { return {}; },
+    },
+    workspace: {
+      getLeavesOfType: function () { return []; },
+      getLeaf: function () { return { openFile: function (f) { window.__OPENED = f.path; } }; },
+      openLinkText: function () {},
+    },
+  };
+  window.__APP = app;
+  var plugin = {
+    settings: Object.assign({}, DEFAULT_SETTINGS, { autoOpen: false }),
+    app: app,
+    saveData: function () { return Promise.resolve(); },
+    loadData: function () { return Promise.resolve({}); },
+    applyRendererOptions: function () {},
+    rebuildOpenViews: function () {},
+  };
+  var view = new BrainView({}, plugin);
+  window.__view = view;
+  view.onOpen().then(function () {
+    window.__READY = true;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2426 @@
+// ============================================================================
+// 00_prelude.js  —  依赖导入
+// ============================================================================
+const obsidian = require('obsidian');
+const { Plugin, ItemView, Setting, PluginSettingTab, Notice } = obsidian;
+
+const VIEW_TYPE_BRAIN = 'neural-brain-graph-view';
+const TAU = Math.PI * 2;
+
+const DEFAULT_SETTINGS = {
+  pulseRate: 14,        // 每秒新增脉冲数
+  pulseEnabled: true,   // 神经放电开关
+  showLabels: true,     // 显示脑区标签
+  inferLinks: true,     // 同标签知识点的共激活弱连接
+  linkDim: 1,           // 连线亮度系数
+  excludedFolders: '',  // 排除的文件夹（每行一个）
+  maxNodes: 4000,       // 最大渲染节点数（性能保护）
+};
+// ============================================================================
+// 05_utils.js  —  通用工具
+// ============================================================================
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function hash32(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+function rand01(seed) {
+  // xorshift32 确定性随机
+  let x = seed >>> 0 || 1;
+  x ^= x << 13; x >>>= 0;
+  x ^= x >> 17;
+  x ^= x << 5; x >>>= 0;
+  return (x >>> 0) / 4294967296;
+}
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+function rgba(hex, a) {
+  const c = hexToRgb(hex);
+  return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+}
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function fmtNum(n) {
+  if (n == null || isNaN(n)) return '—';
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function timeAgo(ts) {
+  if (!ts) return '—';
+  const d = Date.now() - ts;
+  if (d < 60000) return '刚刚';
+  if (d < 3600000) return Math.floor(d / 60000) + ' 分钟前';
+  if (d < 86400000) return Math.floor(d / 3600000) + ' 小时前';
+  if (d < 86400000 * 30) return Math.floor(d / 86400000) + ' 天前';
+  const dt = new Date(ts);
+  return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+}
+function countWords(text) {
+  if (!text) return 0;
+  const cjk = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
+  const latin = (text.match(/[A-Za-z0-9_]+/g) || []).length;
+  return cjk + latin;
+}
+// 椭圆内向日葵螺旋取点（黄金角）
+function spiralPoint(i, n, rx, ry, rot, cx, cy, seed) {
+  const golden = 2.399963229728653;
+  const rr = Math.sqrt((i + 0.5) / Math.max(1, n));
+  const jitter = (rand01(seed + i * 7919) - 0.5) * 0.16;
+  const th = i * golden + (seed % 360) * 0.01745 + jitter;
+  const lx = Math.cos(th) * (rx * 0.94) * rr;
+  const ly = Math.sin(th) * (ry * 0.94) * rr;
+  const c = Math.cos(rot), s = Math.sin(rot);
+  return { x: cx + lx * c - ly * s, y: cy + lx * s + ly * c };
+}
+// 三次不，二次贝塞尔取点
+function quadPoint(x0, y0, cx, cy, x1, y1, t) {
+  const mt = 1 - t;
+  return { x: mt * mt * x0 + 2 * mt * t * cx + t * t * x1, y: mt * mt * y0 + 2 * mt * t * cy + t * t * y1 };
+}
+// ============================================================================
+// 10_regions.js  —  脑功能区定义 + 知识→脑区映射
+// 世界坐标系：1000 x 760（侧视图，左侧为前额叶）
+// ============================================================================
+
+const REGIONS = [
+  {
+    id: 'prefrontal',
+    ldx: -98, ldy: -86,
+    name: '前额叶',
+    en: 'PREFRONTAL CORTEX',
+    role: '决策 · 规划 · 执行控制',
+    desc: '大脑的“总指挥部”，负责目标规划、决策判断与自我管理。收纳任务复盘、经营计划、制度流程与工作方法类知识。',
+    color: '#7c9cff',
+    cx: 268, cy: 300, rx: 104, ry: 94, rot: -0.18,
+    keywords: ['任务推进与复盘', '工作方法与学习', '会议与决策', '经营计划与预算', '法务与合同', '清单', '审批', '审批流程', '审批流', '权限矩阵', '招聘与绩效', '计划', '预算', '复盘', '决策', '战略', '规划', '目标', '制度', '流程', '方案', '总结', '报告', '安排'],
+  },
+  {
+    id: 'motor',
+    ldx: -26, ldy: -112,
+    name: '运动皮层',
+    en: 'MOTOR CORTEX',
+    role: '执行 · 自动化 · 开发',
+    desc: '把计划转化为动作。收纳 RPA、自动化流程、脚本开发、Agent 技能与大模型接入等“让事情动起来”的知识。',
+    color: '#ffb454',
+    cx: 392, cy: 170, rx: 88, ry: 62, rot: -0.36,
+    keywords: ['自动化与效率', 'RPA与浏览器自动化', 'RPA', 'WorkBuddy自动化与签到', '定时任务与调度', '自动化报告', '自动化', '开发与工程', 'Web前端与页面', '后端与接口服务', 'Agent与技能开发', '模型接入与API调用', 'AI与大模型', '爬虫与数据采集', '脚本', '技能', '工作流', '定时任务', '接口', 'API', '代码', '插件', '部署脚本', ['产品与研发', 14]],
+  },
+  {
+    id: 'parietal',
+    ldx: 44, ldy: -136,
+    name: '顶叶',
+    en: 'PARIETAL LOBE',
+    role: '数据 · 分析 · 商业',
+    desc: '负责空间感知与多源信息整合。收纳 BI 报表、数据分析、供应链、商品定价、ERP 与企业系统等业务知识。',
+    color: '#4fd1c5',
+    cx: 556, cy: 205, rx: 96, ry: 78, rot: 0.12,
+    keywords: ['数据与BI', 'BI报表与看板', '数据分析与洞察', '商品与定价', '电商运营', '供应链与业务', '库存与仓储', '采购与供应商', '物流与快递', 'CRM与客户管理', '金蝶ERP', 'Excel与表格处理', '业务后台与中台', '企业系统', '数据库与SQL', '结构化数据', '数据分析', '报表', '看板', '供应链', '库存', '采购', '物流', '财务', '销售', '对账', '统计', '表格', '订单', '中台', 'BI', 'ERP', 'SQL'],
+  },
+  {
+    id: 'temporal',
+    ldx: -124, ldy: 58,
+    name: '颞叶',
+    en: 'TEMPORAL LOBE',
+    role: '语言 · 学习 · 沟通',
+    desc: '语言理解与记忆的中枢。收纳营销文案、企业微信协同、学习培训、知识库同步与提示词调优类知识。',
+    color: '#b388ff',
+    cx: 452, cy: 410, rx: 98, ry: 68, rot: 0.06,
+    keywords: ['营销与内容', '文案与创意', '文案整理', '企业微信与协同办公', ['企业微信', 5], ['企业微信OA', 6], '学习与培训', '教育与升学', '知识库与笔记同步', '提示词与对话调优', ['在线文档', 7], ['在线表格', 7], '文案', '写作', '内容', '培训', '学习', '教育', '笔记', '知识库', '对话', '纪要', '公众号', '营销', '协同', '文案'],
+  },
+  {
+    id: 'occipital',
+    ldx: 86, ldy: -102,
+    name: '枕叶',
+    en: 'OCCIPITAL LOBE',
+    role: '视觉 · 设计 · 影像',
+    desc: '视觉皮层，处理图像与形态。收纳 AI 图像视频、品牌 Logo 设计、幻灯片美化等视觉类知识。',
+    color: '#ff7eb6',
+    cx: 748, cy: 296, rx: 72, ry: 86, rot: 0.14,
+    keywords: [['AI图像与视频', 14], ['演示文稿与文档排版', 14], ['视频与短片制作', 14], 'Logo设计', '品牌设计', '视觉', '设计', '图片', '图像', '幻灯片', 'PPT', 'ppt', '视频', '海报', '美化', '封面', '配色', '排版', '演示文稿'],
+  },
+  {
+    id: 'limbic',
+    ldx: 124, ldy: 36,
+    name: '边缘系统',
+    en: 'LIMBIC SYSTEM',
+    role: '情绪 · 动机 · 记忆',
+    desc: '情绪与长期记忆的所在地（含海马体）。收纳投资理财、生活旅行、健康运动与兴趣类知识。',
+    color: '#ffd166',
+    cx: 532, cy: 312, rx: 60, ry: 54, rot: 0.0,
+    keywords: ['生活与兴趣', '旅行与出行', '健康与医疗', '投资与理财', '乒乓球与器材', '美食', '情绪', '运动', '家庭', '健康', '旅行', '理财', '投资', '股票', '基金', '数字货币', '交易', '游戏', '电影', '音乐', '婴儿', '育儿', '做饭', '菜谱'],
+  },
+  {
+    id: 'cerebellum',
+    ldx: 112, ldy: -14,
+    name: '小脑',
+    en: 'CEREBELLUM',
+    role: '协调 · 运维 · 基础设施',
+    desc: '维持系统平衡与精细协调。收纳基础设施运维、网络连通、安全渗透、NAS 存储与服务器巡检类知识。',
+    color: '#6ee7a8',
+    cx: 722, cy: 508, rx: 92, ry: 60, rot: 0.0,
+    keywords: ['基础设施与运维', '网络与连通性', '安全与渗透测试', '账号凭据与授权', 'NAS与存储', '系统部署与环境', '服务器硬件巡检', '服务器巡检', 'iDRAC', 'Dell', '硬件监控', '运维', '网络故障', '飞书', 'GEO监测', '蝉妈妈', '安全', '服务器', '网络', '监控', '巡检', '防火墙', '密码', '凭据', '授权', '账号', 'NAS', '群晖', '虚拟机', '数据库维护'],
+  },
+  {
+    id: 'brainstem',
+    ldx: 98, ldy: 46,
+    name: '脑干',
+    en: 'BRAINSTEM',
+    role: '基础 · 索引 · 未分类',
+    desc: '生命中枢，连接大脑与身体。收纳索引、归档、目录与暂未归类的原始资料。',
+    color: '#8c9dc0',
+    cx: 548, cy: 608, rx: 46, ry: 78, rot: 0.0,
+    keywords: ['其他杂项', '归档', '索引', '目录', '杂项', '待整理', '收件箱', '未分类', '总览'],
+  },
+];
+
+// 来源/格式类标签：不参与脑区打分，避免干扰分类
+const CLASSIFY_IGNORE_TAGS = new Set([
+  '本地文件', 'MOC', '目录', 'Codex', 'WorkBuddy', 'Harness', '企微', 'txt', 'xlsx', 'xls', 'docx', 'pptx', 'ppt',
+  'pdf', 'md', 'rtf', 'html', '无扩展名', '主题页', '索引', '最近查看', '最近浏览', '最近', '图片', '素材归档',
+  'QClaw迁移', 'dsh', 'QA工作流', 'NPDI', 'GEO推广', 'Ardot', 'API解析', '...',
+]);
+
+// 展示时也隐藏的纯来源/格式标签
+const DISPLAY_HIDE_TAGS = new Set([
+  '本地文件', 'MOC', '目录', 'Codex', 'WorkBuddy', 'Harness', '企微', 'txt', 'xlsx', 'xls', 'docx', 'pptx', 'ppt',
+  'pdf', 'md', 'rtf', 'html', '无扩展名', '主题页',
+]);
+
+const REGION_MAP = {};
+REGIONS.forEach((r, i) => { r.index = i; r.rgb = hexToRgb(r.color); REGION_MAP[r.id] = r; });
+
+/**
+ * 根据标签 / 标题 / 路径判断笔记所属脑区
+ * @returns {{region:string, secondary:string|null, scores:Object}}
+ */
+function classifyNote(tags, title, path) {
+  const cleanTags = [];
+  if (Array.isArray(tags)) {
+    for (const raw of tags) {
+      const t = String(raw == null ? '' : raw).replace(/^#/, '').trim();
+      if (t && !CLASSIFY_IGNORE_TAGS.has(t)) cleanTags.push(t.toLowerCase());
+    }
+  }
+  const tp = (String(title || '') + ' ' + String(path || '')).toLowerCase();
+  const scores = {};
+  let best = null, bestScore = 0;
+  for (const r of REGIONS) {
+    // 每个区域得分 = 最强标签权重 + 其余命中标签的微弱加成（避免“标签多就赢”）
+    let maxW = 0, extra = 0;
+    for (const kwEntry of r.keywords) {
+      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
+      const kwW = Array.isArray(kwEntry) ? kwEntry[1] : 12;
+      const kw = kwRaw.toLowerCase();
+      let hitW = 0;
+      for (const t of cleanTags) {
+        if (t === kw) { hitW = kwW; break; }
+      }
+      if (!hitW) {
+        for (const t of cleanTags) {
+          if (t.length >= 2 && t.includes(kw)) { hitW = Math.max(3, Math.round(kwW / 2)); break; }
+        }
+      }
+      if (hitW) {
+        if (hitW > maxW) { extra += maxW * 0.06; maxW = hitW; }
+        else extra += hitW * 0.06;
+      }
+    }
+    // 标题/路径弱信号：最多 +1.5
+    let tpBonus = 0, tpCount = 0;
+    for (const kwEntry of r.keywords) {
+      if (tpCount >= 2) break;
+      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
+      if (kwRaw.length < 2) continue;
+      if (tp.indexOf(kwRaw.toLowerCase()) !== -1) { tpBonus += 0.75; tpCount++; }
+    }
+    let s = maxW ? maxW + extra + tpBonus * 0.5 : tpBonus;
+    if (s <= 0) continue;
+    s = Math.round(s * 100) / 100;
+    scores[r.id] = s;
+    if (s > bestScore) { bestScore = s; best = r.id; }
+  }
+  if (!best || bestScore < 0.75) best = 'brainstem';
+  let secondary = null, secondScore = 0;
+  for (const id in scores) {
+    if (id === best) continue;
+    if (scores[id] > secondScore) { secondScore = scores[id]; secondary = id; }
+  }
+  if (secondScore < 6) secondary = null;
+  return { region: best, secondary: secondary, scores: scores };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { REGIONS: REGIONS, classifyNote: classifyNote, CLASSIFY_IGNORE_TAGS: CLASSIFY_IGNORE_TAGS, DISPLAY_HIDE_TAGS: DISPLAY_HIDE_TAGS };
+}
+// ============================================================================
+// 20_data.js  —  从 Obsidian Vault 构建神经图谱数据
+//   · 显性突触 = Obsidian 真实解析的 wikilink（双链）
+//   · 共激活突触 = 同一标签下的知识点自动建立的弱连接（每节点最多 3 条）
+// ============================================================================
+
+function buildBrainData(app, settings) {
+  settings = settings || {};
+  const files = app.vault.getMarkdownFiles();
+  const meta = app.metadataCache || {};
+  const resolved = meta.resolvedLinks || {};
+  const excluded = String(settings.excludedFolders || '')
+    .split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+  const isExcluded = (p) => excluded.some(f => p === f || p.indexOf(f.replace(/\/$/, '') + '/') === 0);
+
+  if (files.length > 0 && Object.keys(resolved).length === 0) {
+    return { notReady: true };
+  }
+
+  const nodes = [];
+  const byPath = new Map();
+  const tagFreq = new Map();
+  const maxNodes = settings.maxNodes || 4000;
+
+  for (const file of files) {
+    if (isExcluded(file.path)) continue;
+    const cache = meta.getFileCache ? (meta.getFileCache(file) || {}) : {};
+    let rawTags = [];
+    try { rawTags = obsidian.getAllTags(cache) || []; } catch (e) { rawTags = []; }
+    const clean = [];
+    for (const raw of rawTags) {
+      const t = String(raw).replace(/^#/, '').trim();
+      if (t && clean.indexOf(t) === -1) clean.push(t);
+    }
+    const cls = classifyNote(clean, file.basename, file.path);
+    const node = {
+      id: nodes.length,
+      path: file.path,
+      title: file.basename,
+      tags: clean,
+      region: cls.region,
+      secondary: cls.secondary,
+      deg: 0, inD: 0, outD: 0, realDeg: 0, inferDeg: 0,
+      mtime: (file.stat && file.stat.mtime) || 0,
+      ctime: (file.stat && file.stat.ctime) || 0,
+      x: 0, y: 0, r: 2, adj: [],
+    };
+    nodes.push(node);
+    byPath.set(node.path, node);
+    for (const t of clean) {
+      if (DISPLAY_HIDE_TAGS.has(t) || CLASSIFY_IGNORE_TAGS.has(t)) continue;
+      tagFreq.set(t, (tagFreq.get(t) || 0) + 1);
+    }
+    if (nodes.length >= maxNodes) break;
+  }
+
+  // ---- 显性突触：解析 wikilink（合并双向为一束，dir 位标记方向） ----
+  const links = [];
+  const pairMap = new Map();
+  for (const srcPath in resolved) {
+    const a = byPath.get(srcPath);
+    if (!a) continue;
+    const tgts = resolved[srcPath] || {};
+    for (const dstPath in tgts) {
+      const b = byPath.get(dstPath);
+      if (!b || b === a) continue;
+      const lo = a.id < b.id ? a : b;
+      const hi = a.id < b.id ? b : a;
+      const key = lo.id + ':' + hi.id;
+      let L = pairMap.get(key);
+      if (!L) {
+        L = { id: links.length, s: lo.id, t: hi.id, w: 0, dir: 0, cross: lo.region !== hi.region, inferred: false, tag: '', cx: 0, cy: 0, len: 1 };
+        pairMap.set(key, L);
+        links.push(L);
+      }
+      L.w += 1;
+      L.dir |= (a.id === L.s ? 1 : 2);
+      a.outD++; b.inD++;
+    }
+  }
+  const realLinkCount = links.length;
+  for (const n of nodes) n.realDeg = n.inD + n.outD;
+
+  // ---- 共激活突触：同标签知识点自动建立弱连接（以标签内的枢纽为锚点） ----
+  let inferredCount = 0;
+  if (settings.inferLinks !== false) {
+    const tagNodes = new Map();
+    for (const n of nodes) {
+      for (const t of n.tags) {
+        if (DISPLAY_HIDE_TAGS.has(t) || CLASSIFY_IGNORE_TAGS.has(t)) continue;
+        let arr = tagNodes.get(t);
+        if (!arr) { arr = []; tagNodes.set(t, arr); }
+        arr.push(n);
+      }
+    }
+    const perNode = new Map();
+    for (const [tag, arr] of tagNodes) {
+      if (arr.length < 3) continue;
+      const sorted = arr.slice().sort((a, b) => b.realDeg - a.realDeg || a.id - b.id);
+      const anchorN = arr.length > 24 ? 3 : 1;
+      const anchors = sorted.slice(0, anchorN);
+      const limit = Math.min(sorted.length, 46);
+      for (let i = anchorN; i < limit; i++) {
+        const nd = sorted[i];
+        if (nd.realDeg >= 12) continue;                    // 已由双链充分连接
+        if ((perNode.get(nd.id) || 0) >= 3) continue;      // 每个节点最多 3 条共激活
+        const anchor = anchors[hash32(tag + ':' + nd.id) % anchors.length];
+        if (!anchor || anchor.id === nd.id) continue;
+        const lo = anchor.id < nd.id ? anchor : nd;
+        const hi = anchor.id < nd.id ? nd : anchor;
+        const key = lo.id + ':' + hi.id;
+        if (pairMap.has(key)) continue;
+        const L = {
+          id: links.length, s: lo.id, t: hi.id, w: 1, dir: 0,
+          cross: lo.region !== hi.region, inferred: true, tag: tag,
+          cx: 0, cy: 0, len: 1,
+        };
+        pairMap.set(key, L);
+        links.push(L);
+        perNode.set(nd.id, (perNode.get(nd.id) || 0) + 1);
+        perNode.set(anchor.id, (perNode.get(anchor.id) || 0) + 1);
+        inferredCount++;
+      }
+    }
+  }
+  const inferredLinks = inferredCount;
+
+  for (const L of links) {
+    const a = nodes[L.s], b = nodes[L.t];
+    a.adj.push(L.id); b.adj.push(L.id);
+    if (L.inferred) { a.inferDeg++; b.inferDeg++; }
+  }
+  for (const n of nodes) n.deg = n.adj.length;
+
+  // ---- 统计 ----
+  const now = Date.now();
+  let isolated = 0, linkedReal = 0, linkedAny = 0, recent7 = 0, recent30 = 0, internal = 0, cross = 0;
+  for (const n of nodes) {
+    if (n.deg === 0) isolated++;
+    if (n.realDeg > 0) linkedReal++;
+    if (n.deg > 0) linkedAny++;
+    if (now - n.mtime < 7 * 864e5) recent7++;
+    if (now - n.mtime < 30 * 864e5) recent30++;
+  }
+  for (const L of links) { if (L.cross) cross++; else internal++; }
+
+  const regionStats = REGIONS.map((r) => ({
+    id: r.id, name: r.name, en: r.en, color: r.color, role: r.role, desc: r.desc,
+    count: 0, internal: 0, external: 0, avgDeg: 0, topTags: [], topNodes: [], nodes: [],
+  }));
+  const rsMap = {};
+  regionStats.forEach(rs => { rsMap[rs.id] = rs; });
+  for (const n of nodes) {
+    const rs = rsMap[n.region];
+    if (!rs) continue;
+    rs.count++;
+    rs.nodes.push(n);
+    rs.avgDeg += n.deg;
+  }
+  for (const L of links) {
+    const ra = nodes[L.s].region, rb = nodes[L.t].region;
+    if (ra === rb) { if (rsMap[ra]) rsMap[ra].internal++; }
+    else { if (rsMap[ra]) rsMap[ra].external++; if (rsMap[rb]) rsMap[rb].external++; }
+  }
+  for (const rs of regionStats) {
+    rs.avgDeg = rs.count ? Math.round((rs.avgDeg / rs.count) * 10) / 10 : 0;
+    const tf = new Map();
+    for (const n of rs.nodes) for (const t of n.tags) {
+      if (DISPLAY_HIDE_TAGS.has(t) || CLASSIFY_IGNORE_TAGS.has(t)) continue;
+      tf.set(t, (tf.get(t) || 0) + 1);
+    }
+    rs.topTags = Array.from(tf.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    rs.topNodes = rs.nodes.slice().sort((a, b) => b.deg - a.deg || a.title.localeCompare(b.title)).slice(0, 6);
+  }
+
+  const hubs = nodes.slice().sort((a, b) => b.deg - a.deg || b.realDeg - a.realDeg).slice(0, 12);
+  const recent = nodes.slice().sort((a, b) => b.mtime - a.mtime).slice(0, 10);
+  const topTags = Array.from(tagFreq.entries()).sort((a, b) => b[1] - a[1]).slice(0, 24);
+
+  const stats = {
+    totalNotes: nodes.length,
+    totalLinks: links.length,
+    realLinks: realLinkCount,
+    inferredLinks: inferredLinks,
+    uniqueTags: tagFreq.size,
+    isolated: isolated,
+    linked: linkedAny,
+    avgDeg: nodes.length ? Math.round((2 * links.length / nodes.length) * 10) / 10 : 0,
+    coverage: nodes.length ? linkedAny / nodes.length : 0,
+    coverageReal: nodes.length ? linkedReal / nodes.length : 0,
+    internal: internal,
+    cross: cross,
+    recent7: recent7,
+    recent30: recent30,
+    regionsUsed: regionStats.filter(r => r.count > 0).length,
+    generatedAt: now,
+  };
+
+  return {
+    notReady: false,
+    nodes: nodes,
+    links: links,
+    byPath: byPath,
+    regionStats: regionStats,
+    rsMap: rsMap,
+    hubs: hubs,
+    recent: recent,
+    topTags: topTags,
+    stats: stats,
+  };
+}
+// ============================================================================
+// 30_layout.js  —  脑区布局（3D 体积）+ 突触曲线
+//   · x / y：脑区椭圆内的黄金角螺旋
+//   · z：在脑体积内按深度分布（由脑轮廓厚度约束，形成前后景）
+//   · 大脑轮廓保持固定基准（z=0 平面），神经元在轮廓内做 3D 透视
+// ============================================================================
+
+// 脑轮廓在 (x, y) 处的半厚度（近似椭球体：中央最厚，边缘收窄）
+function brainHalfDepth(x, y) {
+  const nx = (x - 512) / 352, ny = (y - 372) / 295;
+  const t = 1 - nx * nx - ny * ny;
+  if (t <= 0) return 26;
+  return 34 + 150 * Math.sqrt(t);
+}
+
+function layoutBrain(data) {
+  if (!data || data.notReady) return data;
+  const now = data.stats.generatedAt || Date.now();
+
+  for (const rs of data.regionStats) {
+    const r = REGION_MAP[rs.id];
+    rs.cx = r.cx; rs.cy = r.cy; rs.rot = r.rot;
+    rs.depth = brainHalfDepth(r.cx, r.cy);
+    const n = rs.nodes.length;
+    // 区域随知识量温和扩张
+    const scale = clamp(Math.pow(Math.max(1, n) / 220, 0.28), 0.80, 1.25);
+    rs.rx = r.rx * scale;
+    rs.ry = r.ry * scale;
+    rs.color = r.color;
+    const seed = hash32(r.id + ':' + n);
+    // 度数高的神经元靠区域核心
+    rs.nodes.sort((a, b) => b.deg - a.deg || a.id - b.id);
+    for (let i = 0; i < n; i++) {
+      const nd = rs.nodes[i];
+      const p = spiralPoint(i, n, rs.rx, rs.ry, r.rot, rs.cx, rs.cy, seed);
+      nd.x = Math.round(p.x * 10) / 10;
+      nd.y = Math.round(p.y * 10) / 10;
+      // 3D 深度：按椭圆内半径收敛到脑体积内部，向表层/深层双向铺开
+      const nx = (p.x - rs.cx) / Math.max(1, rs.rx);
+      const ny = (p.y - rs.cy) / Math.max(1, rs.ry);
+      const rho = Math.min(0.985, Math.sqrt(nx * nx + ny * ny));
+      const slab = Math.min(rs.depth, brainHalfDepth(p.x, p.y)) * Math.sqrt(Math.max(0.03, 1 - rho * rho));
+      const u = rand01(hash32(nd.path + ':z:' + seed + ':' + i)) * 2 - 1;
+      const shaped = (u < 0 ? -1 : 1) * Math.pow(Math.abs(u), 0.72);
+      nd.z = Math.round(shaped * slab * 10) / 10;
+      nd.r = 1.15 + Math.min(4.3, Math.sqrt(nd.deg) * 1.06);
+      nd.regionIndex = r.index;
+      nd.color = r.color;
+      nd.px = nd.x; nd.py = nd.y; nd.pk = 1; nd.pz = 0;
+    }
+  }
+
+  // ---- 突触曲线（投影空间中按二次贝塞尔弯曲）+ 3D 长度 ----
+  for (const L of data.links) {
+    const a = data.nodes[L.s], b = data.nodes[L.t];
+    const dx = b.x - a.x, dy = b.y - a.y, dz = (b.z || 0) - (a.z || 0);
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const dist3 = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    const h = hash32(a.path + '|' + b.path + '|' + L.id);
+    L.bn = (L.cross ? 0.20 : 0.13) * (0.55 + 0.45 * (((h >>> 8) & 255) / 255));
+    L.sg = (h & 1) ? 1 : -1;
+    L.len = Math.max(8, dist3 * (1 + 0.16 * L.bn));
+    L.color = a.color || '#7c9cff';
+    L.spawnAt = now;
+    L.pcx = (a.x + b.x) / 2;
+    L.pcy = (a.y + b.y) / 2;
+    L.pz = 0;
+  }
+  return data;
+}
+// ============================================================================
+// 40_canvas.js  —  大脑神经图谱 3D Canvas 渲染引擎
+//   ├─ 固定层：大脑轮廓（不随 3D 视角旋转，始终锚定在脑形基准上）
+//   ├─ 静态层（离屏，视角/视口变化时重绘）：
+//   │     3D 透视投影 → 按深度分带 → 突触连线 + 发光神经元 + 脑区标签
+//   └─ 动态层（每帧）：神经脉冲 / 节点放电 / 涟漪 / 高亮（全部走 3D 投影坐标）
+// ============================================================================
+
+const FONT_ZH = '"PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif';
+const BG_PULSE_TAIL = 5;
+
+const SCENE_CX = 512;            // 3D 场景中心（世界坐标）
+const SCENE_CY = 385;
+const CAM_FOCAL = 900;           // 透视焦距（世界单位）
+const CAM_DEFAULT = { yaw: -0.40, pitch: 0.14 };
+const DEPTH_SPAN = 300;          // 深度归一化范围 ±300
+const DEPTH_BANDS = 7;           // 画家算法深度分带数
+const ORB_SIZE = 64;
+
+class BrainRenderer {
+  constructor(container, opts) {
+    this.container = container;
+    this.opts = opts || {};
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'nbg-canvas';
+    container.appendChild(this.canvas);
+    this.ctx = this.canvas.getContext('2d');
+    this.staticCanvas = document.createElement('canvas');
+    this.sctx = this.staticCanvas.getContext('2d');
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.cssW = 0; this.cssH = 0;
+    this.view = { x: 0, y: 0, s: 1 };
+    this.cam = { yaw: CAM_DEFAULT.yaw, pitch: CAM_DEFAULT.pitch };
+    this.data = null;
+
+    this.hoverId = -1;
+    this.selectedId = -1;
+    this.selectedRegion = null;
+    this.searchHits = new Set();
+    this.searchActive = false;
+    this.searchTerm = '';
+
+    this.pulses = [];
+    this.rings = [];
+    this.flash = new Map();
+    this.regionBurst = null;
+    this._spawnAcc = 0;
+    this._burstAcc = 0;
+    this._time = 0;
+    this.pulseEnabled = true;
+    this.pulseRate = 14;
+    this.showLabels = true;
+    this.linkDim = 1;
+
+    this.sprites = null;
+    this.brainPaths = null;
+    this._staticDirty = true;
+    this._raf = 0;
+    this._lastTs = 0;
+    this._fitted = false;
+
+    this._dragging = false;
+    this._dragMode = 'rotate';
+    this._dragMoved = false;
+    this._dragStart = null;
+    this._viewStart = null;
+    this._camStart = null;
+
+    this._bgGrad = null;
+    this._bindEvents();
+    this._ro = new ResizeObserver(() => this.resize());
+    this._ro.observe(container);
+    this.resize();
+    this._loop = this._loop.bind(this);
+    this._raf = requestAnimationFrame(this._loop);
+  }
+
+  // ------------------------------------------------------------------ 数据
+  setData(data, keepView) {
+    this.data = data;
+    this.pulses.length = 0;
+    this.rings.length = 0;
+    this.flash.clear();
+    this.regionBurst = null;
+    this.hoverId = -1;
+    this.selectedId = -1;
+    this.selectedRegion = null;
+    this.searchHits.clear();
+    this._staticDirty = true;
+    if (!keepView) {
+      this.cam.yaw = CAM_DEFAULT.yaw;
+      this.cam.pitch = CAM_DEFAULT.pitch;
+      this._fitted = false;
+      this.fitAll();
+    }
+  }
+
+  // ------------------------------------------------------------------ 视口
+  resize() {
+    const w = this.container.clientWidth || 0;
+    const h = this.container.clientHeight || 0;
+    if (w < 2 || h < 2) return;
+    this.cssW = w; this.cssH = h;
+    const pw = Math.round(w * this.dpr), ph = Math.round(h * this.dpr);
+    if (this.canvas.width !== pw || this.canvas.height !== ph) {
+      this.canvas.width = pw; this.canvas.height = ph;
+      this.staticCanvas.width = pw; this.staticCanvas.height = ph;
+      this._staticDirty = true;
+      this._bgGrad = null;
+    }
+    if (!this._fitted) this.fitAll();
+    else this._staticDirty = true;
+  }
+
+  fitAll() {
+    if (!this.cssW || !this.cssH) return;
+    const wx = 1000, wy = 770;
+    const pad = 18;
+    const s = clamp(Math.min((this.cssW - pad * 2) / wx, (this.cssH - pad * 2) / wy), 0.15, 3);
+    this.view = { x: (this.cssW - wx * s) / 2, y: (this.cssH - wy * s) / 2 - 4 * s, s: s };
+    this._fitted = true;
+    this._staticDirty = true;
+  }
+
+  resetView() {
+    this.cam.yaw = CAM_DEFAULT.yaw;
+    this.cam.pitch = CAM_DEFAULT.pitch;
+    this._fitted = false;
+    this.fitAll();
+  }
+
+  zoomAt(sx, sy, factor) {
+    const v = this.view;
+    const ns = clamp(v.s * factor, 0.3, 7);
+    if (ns === v.s) return;
+    const wx = (sx - v.x) / v.s, wy = (sy - v.y) / v.s;
+    v.s = ns;
+    v.x = sx - wx * ns;
+    v.y = sy - wy * ns;
+    this._staticDirty = true;
+  }
+
+  // ------------------------------------------------------------------ 3D 投影
+  projectAll() {
+    const d = this.data;
+    if (!d || d.notReady) return;
+    const yaw = this.cam.yaw, pitch = this.cam.pitch;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const f = CAM_FOCAL, floor = f * 0.45;
+
+    const nodes = d.nodes;
+    for (let i = 0; i < nodes.length; i++) {
+      const nd = nodes[i];
+      const x0 = nd.x - SCENE_CX, y0 = nd.y - SCENE_CY, z0 = nd.z || 0;
+      const x1 = x0 * cy + z0 * sy;
+      const z1 = -x0 * sy + z0 * cy;
+      const y2 = y0 * cp - z1 * sp;
+      const z2 = y0 * sp + z1 * cp;
+      const k = f / Math.max(floor, f - z2);
+      nd.px = SCENE_CX + x1 * k;
+      nd.py = SCENE_CY + y2 * k;
+      nd.pk = k;
+      nd.pz = z2;
+    }
+    for (const rs of d.regionStats) {
+      const x0 = rs.cx - SCENE_CX, y0 = rs.cy - SCENE_CY;
+      const x1 = x0 * cy;
+      const z1 = -x0 * sy;
+      const y2 = y0 * cp - z1 * sp;
+      const z2 = y0 * sp + z1 * cp;
+      const k = f / Math.max(floor, f - z2);
+      rs.px = SCENE_CX + x1 * k;
+      rs.py = SCENE_CY + y2 * k;
+      rs.pk = k;
+      rs.pz = z2;
+    }
+    // 突触在投影平面内重新弯曲：两端点 + 垂直偏移控制点
+    const links = d.links;
+    for (let i = 0; i < links.length; i++) {
+      const L = links[i];
+      const a = nodes[L.s], b = nodes[L.t];
+      const dx = b.px - a.px, dy = b.py - a.py;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const bend = (L.bn || 0.14) * dist * (L.sg || 1);
+      L.pcx = (a.px + b.px) / 2 - (dy / dist) * bend;
+      L.pcy = (a.py + b.py) / 2 + (dx / dist) * bend;
+      L.pz = (a.pz + b.pz) / 2;
+    }
+  }
+
+  _depth01(pz) { return clamp((pz + DEPTH_SPAN) / (DEPTH_SPAN * 2), 0, 1); }
+  _bandOf(pz) { return clamp(Math.floor(this._depth01(pz) * DEPTH_BANDS), 0, DEPTH_BANDS - 1); }
+
+  // ------------------------------------------------------------------ 交互
+  _bindEvents() {
+    const c = this.canvas;
+    c.style.touchAction = 'none';
+    this._onPointerDown = (e) => {
+      if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+      this._dragging = true; this._dragMoved = false;
+      this._dragMode = (e.button === 1 || e.button === 2 || e.shiftKey) ? 'pan' : 'rotate';
+      this._dragStart = { x: e.clientX, y: e.clientY };
+      this._viewStart = { x: this.view.x, y: this.view.y };
+      this._camStart = { yaw: this.cam.yaw, pitch: this.cam.pitch };
+      try { c.setPointerCapture(e.pointerId); } catch (err) {}
+      c.style.cursor = 'grabbing';
+    };
+    this._onPointerMove = (e) => {
+      const r = c.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      if (this._dragging) {
+        const dx = e.clientX - this._dragStart.x, dy = e.clientY - this._dragStart.y;
+        if (Math.abs(dx) + Math.abs(dy) > 3) this._dragMoved = true;
+        if (this._dragMoved) {
+          if (this._dragMode === 'rotate') {
+            // 拖拽旋转 3D 视角（大脑固定轮廓不动，神经元云绕中心旋转）
+            this.cam.yaw = clamp(this._camStart.yaw + dx * 0.0062, -1.35, 1.35);
+            this.cam.pitch = clamp(this._camStart.pitch + dy * 0.0046, -0.72, 0.72);
+          } else {
+            this.view.x = this._viewStart.x + dx;
+            this.view.y = this._viewStart.y + dy;
+          }
+          this._staticDirty = true;
+        }
+        return;
+      }
+      const id = this.hitTest(mx, my);
+      if (id !== this.hoverId) {
+        this.hoverId = id;
+        c.style.cursor = id >= 0 ? 'pointer' : 'grab';
+        if (this.opts.onHover) this.opts.onHover(id >= 0 ? this.data.nodes[id] : null, e);
+      } else if (id >= 0 && this.opts.onHoverMove) {
+        this.opts.onHoverMove(e);
+      }
+    };
+    this._onPointerUp = (e) => {
+      if (!this._dragging) return;
+      this._dragging = false;
+      c.style.cursor = 'grab';
+      try { c.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (this._dragMoved) return;
+      if (e.button !== 0) return;
+      const r = c.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const id = this.hitTest(mx, my);
+      if (id >= 0) {
+        this.selectNode(id, true);
+        if (this.opts.onSelectNode) this.opts.onSelectNode(this.data.nodes[id]);
+      } else if (this.selectedId >= 0 || this.selectedRegion) {
+        this.clearSelection();
+        if (this.opts.onSelectEmpty) this.opts.onSelectEmpty();
+      }
+    };
+    this._onPointerLeave = () => {
+      if (!this._dragging && this.hoverId !== -1) {
+        this.hoverId = -1;
+        if (this.opts.onHover) this.opts.onHover(null);
+      }
+    };
+    this._onWheel = (e) => {
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const factor = Math.exp(-e.deltaY * 0.0014);
+      this.zoomAt(mx, my, factor);
+    };
+    this._onDblClick = (e) => {
+      const r = c.getBoundingClientRect();
+      const id = this.hitTest(e.clientX - r.left, e.clientY - r.top);
+      if (id >= 0 && this.opts.onOpenNode) this.opts.onOpenNode(this.data.nodes[id]);
+    };
+    this._onContextMenu = (e) => e.preventDefault();
+    c.addEventListener('pointerdown', this._onPointerDown);
+    c.addEventListener('pointermove', this._onPointerMove);
+    c.addEventListener('pointerup', this._onPointerUp);
+    c.addEventListener('pointercancel', this._onPointerUp);
+    c.addEventListener('pointerleave', this._onPointerLeave);
+    c.addEventListener('wheel', this._onWheel, { passive: false });
+    c.addEventListener('dblclick', this._onDblClick);
+    c.addEventListener('contextmenu', this._onContextMenu);
+  }
+
+  // 命中测试：在投影平面内按透视半径判定，重叠时优先更靠近镜头的神经元
+  hitTest(sx, sy) {
+    const d = this.data;
+    if (!d || d.notReady) return -1;
+    const wx = (sx - this.view.x) / this.view.s;
+    const wy = (sy - this.view.y) / this.view.s;
+    const tol = 5.5 / this.view.s;
+    let best = -1, bestScore = Infinity;
+    const nodes = d.nodes;
+    for (let i = 0; i < nodes.length; i++) {
+      const nd = nodes[i];
+      const dx = nd.px - wx, dy = nd.py - wy;
+      const pk = nd.pk || 1;
+      const rr = Math.max(nd.r * pk * 1.15 + 2.2, tol);
+      const d2 = dx * dx + dy * dy;
+      if (d2 > rr * rr) continue;
+      const score = d2 / (pk * pk);
+      if (score < bestScore) { bestScore = score; best = nd.id; }
+    }
+    return best;
+  }
+
+  selectNode(id, silent) {
+    if (!this.data || !this.data.nodes[id]) return;
+    this.selectedId = id;
+    this.selectedRegion = null;
+    this.regionBurst = { id: this.data.nodes[id].region, val: 0.8 };
+    if (!silent) this._staticDirty = false;
+  }
+
+  selectRegion(regionId) {
+    this.selectedRegion = regionId;
+    this.selectedId = -1;
+    this.regionBurst = { id: regionId, val: 1 };
+  }
+
+  clearSelection() {
+    this.selectedId = -1;
+    this.selectedRegion = null;
+  }
+
+  setSearch(term) {
+    this.searchTerm = (term || '').trim();
+    this.searchHits.clear();
+    const q = this.searchTerm.toLowerCase();
+    this.searchActive = q.length > 0;
+    if (!this.searchActive || !this.data) return [];
+    const hits = [];
+    for (const nd of this.data.nodes) {
+      let ok = nd.title.toLowerCase().indexOf(q) !== -1;
+      if (!ok) {
+        for (const t of nd.tags) { if (t.toLowerCase().indexOf(q) !== -1) { ok = true; break; } }
+      }
+      if (ok) { this.searchHits.add(nd.id); hits.push(nd); }
+    }
+    hits.sort((a, b) => b.deg - a.deg || a.title.localeCompare(b.title));
+    this._searchLabelIds = hits.slice(0, 10).map(n => n.id);
+    return hits;
+  }
+
+  focusNode(id) {
+    const d = this.data;
+    if (!d || !d.nodes[id]) return;
+    const nd = d.nodes[id];
+    const targetS = clamp(Math.max(this.view.s, 1.25), 0.3, 2.4);
+    this.view.s = targetS;
+    this.view.x = this.cssW / 2 - nd.px * targetS;
+    this.view.y = this.cssH / 2 - nd.py * targetS;
+    this._staticDirty = true;
+  }
+
+  // ------------------------------------------------------------------ 固定脑轮廓
+  _ensureBrainPaths() {
+    if (this.brainPaths) return;
+    const or = new Path2D();
+    // 大脑皮层外轮廓（侧视图，左侧为前额叶）
+    or.moveTo(176, 330);
+    or.bezierCurveTo(160, 268, 198, 196, 262, 152);
+    or.bezierCurveTo(310, 118, 372, 96, 448, 92);
+    or.bezierCurveTo(540, 86, 620, 104, 690, 142);
+    or.bezierCurveTo(760, 178, 812, 226, 840, 292);
+    or.bezierCurveTo(858, 340, 846, 400, 800, 440);
+    or.bezierCurveTo(764, 470, 720, 486, 682, 480);
+    or.bezierCurveTo(648, 476, 622, 498, 600, 520);
+    or.bezierCurveTo(570, 548, 520, 556, 468, 540);
+    or.bezierCurveTo(420, 526, 372, 520, 318, 534);
+    or.bezierCurveTo(262, 548, 208, 512, 184, 458);
+    or.bezierCurveTo(166, 416, 168, 372, 176, 330);
+    or.closePath();
+
+    // 脑回 / 脑沟纹理
+    const gyri = [
+      [205, 300, 240, 270, 300, 265, 340, 288],
+      [215, 350, 255, 320, 310, 325, 350, 350],
+      [228, 398, 270, 368, 320, 372, 366, 392],
+      [236, 432, 268, 420, 300, 428, 330, 450],
+      [330, 160, 348, 210, 345, 262, 362, 300],
+      [420, 122, 432, 180, 450, 230, 438, 285],
+      [510, 112, 508, 170, 520, 220, 508, 264],
+      [600, 130, 610, 185, 596, 240, 612, 290],
+      [470, 330, 520, 300, 580, 305, 628, 336],
+      [480, 366, 525, 340, 585, 348, 624, 372],
+      [690, 210, 706, 262, 702, 310, 722, 360],
+      [755, 230, 760, 280, 752, 330, 764, 380],
+      [430, 420, 452, 450, 500, 462, 548, 444],
+      [400, 458, 450, 480, 505, 488, 560, 470],
+      [500, 300, 520, 340, 560, 356, 596, 336],
+      [640, 400, 670, 420, 700, 420, 736, 402],
+      [300, 200, 318, 180, 344, 178, 366, 196],
+    ];
+    const gyriP = new Path2D();
+    for (const g of gyri) {
+      gyriP.moveTo(g[0], g[1]);
+      gyriP.bezierCurveTo(g[2], g[3], g[4], g[5], g[6], g[7]);
+    }
+
+    // 小脑
+    const cereb = new Path2D();
+    cereb.ellipse(722, 506, 96, 58, 0.04, 0, TAU);
+    const cerebLines = new Path2D();
+    for (let i = -2; i <= 2; i++) {
+      const y = 506 + i * 17;
+      const half = Math.sqrt(Math.max(0.05, 1 - Math.pow((y - 506) / 58, 2))) * 88;
+      cerebLines.moveTo(722 - half, y);
+      cerebLines.quadraticCurveTo(722, y + 9, 722 + half, y + 1);
+    }
+
+    // 脑干
+    const stem = new Path2D();
+    stem.moveTo(512, 474);
+    stem.bezierCurveTo(512, 540, 514, 590, 512, 636);
+    stem.bezierCurveTo(510, 670, 514, 690, 524, 704);
+    stem.quadraticCurveTo(545, 712, 566, 704);
+    stem.bezierCurveTo(576, 690, 580, 670, 578, 636);
+    stem.bezierCurveTo(576, 590, 578, 540, 578, 474);
+    stem.closePath();
+    const stemLines = new Path2D();
+    stemLines.moveTo(533, 500); stemLines.bezierCurveTo(531, 560, 533, 620, 532, 690);
+    stemLines.moveTo(557, 500); stemLines.bezierCurveTo(555, 560, 557, 620, 558, 690);
+
+    this.brainPaths = { outline: or, gyri: gyriP, cereb: cereb, cerebLines: cerebLines, stem: stem, stemLines: stemLines };
+  }
+
+  paintBrain(ctx) {
+    this._ensureBrainPaths();
+    const bp = this.brainPaths;
+
+    // 脑干
+    ctx.save();
+    const stemG = ctx.createLinearGradient(500, 480, 600, 716);
+    stemG.addColorStop(0, '#0b1628'); stemG.addColorStop(1, '#060f1c');
+    ctx.fillStyle = stemG;
+    ctx.shadowColor = 'rgba(70,140,255,0.30)'; ctx.shadowBlur = 16;
+    ctx.fill(bp.stem);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(120,170,240,0.28)'; ctx.lineWidth = 1.3; ctx.stroke(bp.stem);
+    ctx.strokeStyle = 'rgba(120,170,240,0.12)'; ctx.lineWidth = 1; ctx.stroke(bp.stemLines);
+    ctx.restore();
+
+    // 大脑皮层底座（半透明玻璃脑，3D 神经元云在其内部与前方浮现）
+    ctx.save();
+    const g = ctx.createRadialGradient(470, 300, 40, 500, 320, 440);
+    g.addColorStop(0, 'rgba(16,34,60,0.62)');
+    g.addColorStop(0.55, 'rgba(10,22,42,0.50)');
+    g.addColorStop(1, 'rgba(5,12,24,0.34)');
+    ctx.fillStyle = g;
+    ctx.shadowColor = 'rgba(56,140,255,0.36)'; ctx.shadowBlur = 30;
+    ctx.fill(bp.outline);
+    ctx.restore();
+
+    // 轮廓描边（固定全息轮廓）
+    ctx.save();
+    ctx.strokeStyle = 'rgba(124,186,255,0.62)';
+    ctx.lineWidth = 1.9;
+    ctx.shadowColor = 'rgba(80,160,255,0.8)'; ctx.shadowBlur = 12;
+    ctx.stroke(bp.outline);
+    ctx.restore();
+
+    // 脑回纹理
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,170,255,0.115)';
+    ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.stroke(bp.gyri);
+    ctx.strokeStyle = 'rgba(120,170,255,0.05)';
+    ctx.lineWidth = 4.2;
+    ctx.stroke(bp.gyri);
+    ctx.restore();
+
+    // 小脑
+    ctx.save();
+    const cg = ctx.createRadialGradient(710, 496, 10, 722, 506, 110);
+    cg.addColorStop(0, 'rgba(14,30,54,0.62)'); cg.addColorStop(1, 'rgba(6,14,28,0.40)');
+    ctx.fillStyle = cg;
+    ctx.shadowColor = 'rgba(60,130,255,0.26)'; ctx.shadowBlur = 16;
+    ctx.fill(bp.cereb);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(124,186,255,0.42)'; ctx.lineWidth = 1.6; ctx.stroke(bp.cereb);
+    ctx.strokeStyle = 'rgba(140,190,255,0.17)'; ctx.lineWidth = 1.1; ctx.stroke(bp.cerebLines);
+    ctx.restore();
+
+    // 脑干中线
+    ctx.save();
+    ctx.strokeStyle = 'rgba(150,200,255,0.09)'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(545, 490); ctx.lineTo(545, 712); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ 发光神经元精灵
+  _ensureSprites() {
+    if (this.sprites) return;
+    this.sprites = {};
+    for (const r of REGIONS) {
+      const S = ORB_SIZE, c = S / 2;
+      const cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const g = cv.getContext('2d');
+      const gr = g.createRadialGradient(c, c, 0, c, c, c);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.10, 'rgba(255,255,255,0.98)');
+      gr.addColorStop(0.165, rgba(r.color, 0.88));
+      gr.addColorStop(0.25, rgba(r.color, 0.32));
+      gr.addColorStop(0.40, rgba(r.color, 0.075));
+      gr.addColorStop(0.66, rgba(r.color, 0.018));
+      gr.addColorStop(1, rgba(r.color, 0));
+      g.fillStyle = gr;
+      g.fillRect(0, 0, S, S);
+      this.sprites[r.id] = cv;
+    }
+  }
+
+  // ------------------------------------------------------------------ 静态层
+  drawStatic() {
+    if (!this.cssW || !this.cssH) return;
+    const ctx = this.sctx, w = this.cssW, h = this.cssH, dpr = this.dpr, v = this.view;
+    const pw = this.staticCanvas.width, ph = this.staticCanvas.height;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pw, ph);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 深空星尘（屏幕坐标）
+    const star = (i) => {
+      const sx = (rand01(i * 7349 + 11) * w);
+      const sy = (rand01(i * 9187 + 29) * h);
+      const a = 0.05 + rand01(i * 3323 + 7) * 0.13;
+      ctx.fillStyle = 'rgba(165,205,255,' + a.toFixed(3) + ')';
+      ctx.fillRect(sx, sy, 1.4, 1.4);
+    };
+    for (let i = 0; i < 60; i++) star(i);
+
+    const d = this.data;
+    if (d && !d.notReady) this._ensureSprites();
+
+    ctx.save();
+    ctx.translate(v.x, v.y);
+    ctx.scale(v.s, v.s);
+
+    // 固定轮廓（不参与 3D 旋转）
+    this.paintBrain(ctx);
+
+    if (d && !d.notReady) {
+      this.paintScene3D(ctx);
+    }
+    ctx.restore();
+    this._staticDirty = false;
+  }
+
+  // 3D 场景：投影 → 区域光晕 → 由远及近逐层绘制突触与神经元 → 区域标签
+  paintScene3D(ctx) {
+    const d = this.data;
+    this.projectAll();
+
+    // 区域体积光晕（3D 投影后的位置）
+    this.paintRegionGlow3D(ctx);
+
+    // 突触按「深度带 × 类型」分桶
+    const linkBands = new Array(DEPTH_BANDS);
+    for (let b = 0; b < DEPTH_BANDS; b++) linkBands[b] = new Map();
+    for (let i = 0; i < d.links.length; i++) {
+      const L = d.links[i];
+      const b = this._bandOf(L.pz);
+      const key = L.inferred ? 'infer' : (L.cross ? 'cross' : 'r:' + d.nodes[L.s].region);
+      let mp = linkBands[b];
+      let p = mp.get(key);
+      if (!p) { p = new Path2D(); mp.set(key, p); }
+      const a = d.nodes[L.s], bb = d.nodes[L.t];
+      p.moveTo(a.px, a.py);
+      p.quadraticCurveTo(L.pcx, L.pcy, bb.px, bb.py);
+    }
+
+    // 神经元按「深度带 × 区域」分桶
+    const nodeBands = new Array(DEPTH_BANDS);
+    for (let i = 0; i < d.nodes.length; i++) {
+      const nd = d.nodes[i];
+      const b = this._bandOf(nd.pz);
+      let arr = nodeBands[b];
+      if (!arr) { arr = []; nodeBands[b] = arr; }
+      let lst = arr[nd.regionIndex];
+      if (!lst) { lst = []; arr[nd.regionIndex] = lst; }
+      lst.push(nd);
+    }
+
+    const dim = clamp(this.linkDim == null ? 1 : this.linkDim, 0.2, 2);
+    for (let b = 0; b < DEPTH_BANDS; b++) {
+      const dp = (b + 0.5) / DEPTH_BANDS;
+      const fade = 0.20 + 1.05 * Math.pow(dp, 1.35);
+
+      // ---- 该深度带的突触 ----
+      const mp = linkBands[b];
+      if (mp.size) {
+        const infer = mp.get('infer');
+        if (infer) {
+          ctx.save();
+          ctx.setLineDash([2, 4.5]);
+          ctx.strokeStyle = 'rgba(122,172,255,' + (0.20 * dim * fade).toFixed(3) + ')';
+          ctx.lineWidth = 0.7;
+          ctx.stroke(infer);
+          ctx.restore();
+        }
+        const cross = mp.get('cross');
+        if (cross) {
+          ctx.strokeStyle = 'rgba(150,190,255,' + (0.15 * dim * fade).toFixed(3) + ')';
+          ctx.lineWidth = 0.8;
+          ctx.stroke(cross);
+        }
+        for (const [key, p] of mp) {
+          if (key === 'cross' || key === 'infer') continue;
+          const rid = key.slice(2);
+          const r = REGION_MAP[rid];
+          if (!r) continue;
+          ctx.strokeStyle = rgba(r.color, Math.min(1, 0.30 * dim * fade));
+          ctx.lineWidth = 0.9;
+          ctx.stroke(p);
+        }
+      }
+
+      // ---- 该深度带的发光神经元 ----
+      const arr = nodeBands[b];
+      if (!arr) continue;
+      const alpha = 0.10 + 0.90 * Math.pow(dp, 1.6);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      for (let ri = 0; ri < arr.length; ri++) {
+        const list = arr[ri];
+        if (!list) continue;
+        const rs = d.regionStats[ri];
+        const spr = rs && this.sprites[rs.id];
+        if (!spr) continue;
+        for (let j = 0; j < list.length; j++) {
+          const nd = list[j];
+          const pk = nd.pk;
+          const R = nd.r * pk * 1.95 + 1.3;
+          ctx.drawImage(spr, nd.px - R, nd.py - R, R * 2, R * 2);
+        }
+      }
+      ctx.restore();
+    }
+
+    this.paintRegionLabels3D(ctx);
+  }
+
+  paintRegionGlow3D(ctx) {
+    const d = this.data;
+    for (const rs of d.regionStats) {
+      if (!rs.count) continue;
+      const k = rs.pk || 1;
+      const rx = rs.rx * k, ry = rs.ry * k;
+      if (rx < 6) continue;
+      ctx.save();
+      ctx.translate(rs.px, rs.py);
+      ctx.rotate(rs.rot || 0);
+      ctx.scale(1, ry / rx);
+      const g = ctx.createRadialGradient(0, 0, rx * 0.10, 0, 0, rx);
+      g.addColorStop(0, rgba(rs.color, 0.075));
+      g.addColorStop(0.58, rgba(rs.color, 0.025));
+      g.addColorStop(1, rgba(rs.color, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, rx * 0.97, 0, TAU);
+      ctx.setLineDash([3, 8]);
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = rgba(rs.color, 0.22);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  paintRegionLabels3D(ctx) {
+    if (!this.showLabels) return;
+    const d = this.data;
+    if (!d || d.notReady) return;
+    for (const rs of d.regionStats) {
+      if (!rs.count) continue;
+      const r = REGION_MAP[rs.id];
+      const k = rs.pk || 1;
+      const depth = clamp((rs.pz + DEPTH_SPAN * 0.9) / (DEPTH_SPAN * 1.5), 0.45, 1);
+      const lx = rs.px + (r.ldx || 0) * k;
+      const ly = rs.py + (r.ldy || 0) * k;
+      const en1 = String(rs.en || '').split(' ')[0];
+
+      // 椭圆边界上的连接点（从标签指向脑区）
+      const ddx = lx - rs.px, ddy = ly - rs.py;
+      const ex = ddx / Math.max(1, rs.rx * k), ey = ddy / Math.max(1, rs.ry * k);
+      const el = Math.sqrt(ex * ex + ey * ey) || 1;
+      const joinX = rs.px + ddx / el;
+      const joinY = rs.py + ddy / el;
+
+      ctx.save();
+      // 引线 + 锚点
+      ctx.strokeStyle = rgba(rs.color, 0.46 * depth);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(joinX, joinY);
+      ctx.stroke();
+      ctx.fillStyle = rgba(rs.color, 0.9 * depth);
+      ctx.beginPath(); ctx.arc(joinX, joinY, 2.0, 0, TAU); ctx.fill();
+
+      // 量文字宽度，画暗底牌（节点再亮也能读清）
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.lineJoin = 'round';
+      ctx.font = '800 13px ' + FONT_ZH;
+      try { ctx.letterSpacing = '1.7px'; } catch (e) { /* 旧内核忽略 */ }
+      const w1 = ctx.measureText(en1).width;
+      ctx.font = '600 9.5px ' + FONT_ZH;
+      const subText = rs.name + '  ·  ' + rs.count + ' NODES';
+      const w2 = ctx.measureText(subText).width;
+      const pw = Math.max(w1, w2) + 20;
+      ctx.fillStyle = 'rgba(2,7,15,0.66)';
+      if (ctx.roundRect) {
+        ctx.beginPath(); ctx.roundRect(lx - pw / 2, ly - 14, pw, 31, 6); ctx.fill();
+      } else {
+        ctx.fillRect(lx - pw / 2, ly - 14, pw, 31);
+      }
+
+      // 主标题：英文大写（参考图风格）
+      ctx.font = '800 13px ' + FONT_ZH;
+      try { ctx.letterSpacing = '1.7px'; } catch (e) { /* ignore */ }
+      ctx.strokeStyle = 'rgba(1,4,10,0.92)';
+      ctx.lineWidth = 3.4;
+      ctx.strokeText(en1, lx, ly);
+      ctx.fillStyle = rgba(rs.color, 0.98 * depth);
+      ctx.fillText(en1, lx, ly);
+
+      // 副标题：中文名 · 节点数
+      try { ctx.letterSpacing = '0.7px'; } catch (e) { /* ignore */ }
+      ctx.font = '600 9.5px ' + FONT_ZH;
+      ctx.lineWidth = 3;
+      ctx.strokeText(subText, lx, ly + 12);
+      ctx.fillStyle = rgba(rs.color, 0.86 * depth);
+      ctx.fillText(subText, lx, ly + 12);
+      try { ctx.letterSpacing = '0px'; } catch (e) { /* ignore */ }
+      ctx.restore();
+    }
+  }
+
+  // ------------------------------------------------------------------ 动态
+  _spawnPulse(preferredLink) {
+    const d = this.data;
+    if (!d || !d.links.length) return;
+    let L = null;
+    if (preferredLink != null && d.links[preferredLink]) {
+      L = d.links[preferredLink];
+    } else if (Math.random() < 0.34 && d.hubs && d.hubs.length) {
+      // 枢纽神经元更容易发起冲动
+      const hub = d.hubs[Math.floor(Math.random() * Math.min(8, d.hubs.length))];
+      if (hub && hub.adj.length) L = d.links[hub.adj[Math.floor(Math.random() * hub.adj.length)]];
+    }
+    if (!L) L = d.links[Math.floor(Math.random() * d.links.length)];
+    if (!L) return;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const start = dir === 1 ? d.nodes[L.s] : d.nodes[L.t];
+    this.pulses.push({
+      link: L.id, t: 0, dir: dir,
+      speed: 120 + Math.random() * 120,
+      chain: 0,
+      color: start.color || '#8fd0ff',
+    });
+    if (this.pulses.length > 420) this.pulses.splice(0, 40);
+  }
+
+  _burst() {
+    const d = this.data;
+    if (!d) return;
+    const list = d.regionStats.filter(r => r.nodes.length > 2);
+    if (!list.length) return;
+    const rs = list[Math.floor(Math.random() * list.length)];
+    this.regionBurst = { id: rs.id, val: 1 };
+    const cnt = Math.min(4, rs.nodes.length);
+    for (let i = 0; i < cnt; i++) {
+      const nd = rs.nodes[Math.floor(Math.random() * rs.nodes.length)];
+      for (const li of nd.adj) {
+        if (Math.random() < 0.45) this._spawnPulse(li);
+      }
+    }
+  }
+
+  _hit(targetId, color) {
+    const d = this.data;
+    const nd = d.nodes[targetId];
+    if (!nd) return;
+    const cur = this.flash.get(targetId) || 0;
+    this.flash.set(targetId, Math.min(1.5, cur + 1));
+    if (this.rings.length < 70) {
+      const vr = nd.r * nd.pk;
+      this.rings.push({
+        x: nd.px, y: nd.py, r: vr + 1,
+        maxR: vr * 4.5 + 12, alpha: 0.75,
+        color: color || nd.color, speed: 34 + vr * 4,
+      });
+    }
+  }
+
+  _updateAnim(dt) {
+    const d = this.data;
+    if (!d || d.notReady) return;
+    this._time += dt;
+
+    if (this.pulseEnabled && d.links.length) {
+      this._spawnAcc += dt * this.pulseRate;
+      let guard = 0;
+      while (this._spawnAcc >= 1 && guard++ < 24) {
+        this._spawnAcc -= 1;
+        this._spawnPulse();
+      }
+      this._burstAcc += dt;
+      if (this._burstAcc > 5.2) {
+        this._burstAcc = 0;
+        this._burst();
+      }
+    }
+
+    // 推进脉冲
+    if (this.pulses.length) {
+      let w = 0;
+      for (let i = 0; i < this.pulses.length; i++) {
+        const p = this.pulses[i];
+        const L = d.links[p.link];
+        if (!L) continue;
+        p.t += (p.speed * dt) / L.len;
+        if (p.t >= 1) {
+          const targetId = p.dir === 1 ? L.t : L.s;
+          this._hit(targetId, p.color);
+          // 连锁放电（分支）
+          const tn = d.nodes[targetId];
+          if (p.chain < 3 && tn && tn.adj.length > 1 && Math.random() < 0.4) {
+            let pick = tn.adj[Math.floor(Math.random() * tn.adj.length)];
+            let g2 = 0;
+            while (pick === p.link && g2++ < 4) pick = tn.adj[Math.floor(Math.random() * tn.adj.length)];
+            if (pick !== p.link && this.pulses.length < 400) {
+              const LL = d.links[pick];
+              const startIsS = LL.s === targetId;
+              this.pulses.push({
+                link: pick, t: 0, dir: startIsS ? 1 : -1,
+                speed: p.speed * 1.12, chain: p.chain + 1, color: p.color,
+              });
+            }
+          }
+          continue;
+        }
+        this.pulses[w++] = p;
+      }
+      this.pulses.length = w;
+    }
+
+    // 节点放电衰减
+    if (this.flash.size) {
+      for (const [id, v] of this.flash) {
+        const nv = v - dt * 2.6;
+        if (nv <= 0.03) this.flash.delete(id);
+        else this.flash.set(id, nv);
+      }
+    }
+    // 涟漪扩散
+    if (this.rings.length) {
+      let w = 0;
+      for (let i = 0; i < this.rings.length; i++) {
+        const r = this.rings[i];
+        r.r += r.speed * dt;
+        r.alpha -= dt * 1.15;
+        if (r.r < r.maxR && r.alpha > 0.02) this.rings[w++] = r;
+      }
+      this.rings.length = w;
+    }
+    if (this.regionBurst) {
+      this.regionBurst.val = Math.max(0, this.regionBurst.val - dt * 1.4);
+      if (this.regionBurst.val <= 0) this.regionBurst = null;
+    }
+  }
+
+  _drawAnim(ctx) {
+    const d = this.data;
+    if (!d || d.notReady) return;
+    const v = this.view;
+    ctx.save();
+    ctx.translate(v.x, v.y);
+    ctx.scale(v.s, v.s);
+
+    // 爆发区域光晕（跟随 3D 投影位置）
+    if (this.regionBurst) {
+      const rs = d.rsMap[this.regionBurst.id];
+      if (rs && rs.count) {
+        const k = rs.pk || 1;
+        const rx = rs.rx * k, ry = rs.ry * k;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.translate(rs.px, rs.py);
+        ctx.rotate(rs.rot || 0);
+        ctx.scale(1, ry / rx);
+        const g = ctx.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx * 1.05);
+        g.addColorStop(0, rgba(rs.color, 0.24 * this.regionBurst.val));
+        g.addColorStop(1, rgba(rs.color, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, rx * 1.05, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 高亮邻接突触（hover 优先）—— source-over：高连接度节点也不会叠加过曝
+    const focusId = this.hoverId >= 0 ? this.hoverId : this.selectedId;
+    if (focusId >= 0) {
+      const nd = d.nodes[focusId];
+      if (nd) {
+        const k = nd.adj.length;
+        const alpha = clamp(0.7 / Math.pow(Math.max(1, k), 0.18), 0.2, 0.62);
+        const lim = Math.min(k, 220);
+        ctx.lineWidth = k > 200 ? 0.9 : 1.25;
+        ctx.strokeStyle = rgba(nd.color, alpha);
+        for (let j = 0; j < lim; j++) {
+          const L = d.links[nd.adj[j]];
+          if (!L) continue;
+          const a = d.nodes[L.s], b = d.nodes[L.t];
+          ctx.beginPath();
+          ctx.moveTo(a.px, a.py);
+          ctx.quadraticCurveTo(L.pcx, L.pcy, b.px, b.py);
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 神经脉冲（辉光 + 尾迹 + 白核），位置取 3D 投影后的曲线
+    for (let i = 0; i < this.pulses.length; i++) {
+      const p = this.pulses[i];
+      const L = d.links[p.link];
+      if (!L) continue;
+      const a = d.nodes[L.s], b = d.nodes[L.t];
+      const step = 0.03 * (p.speed / 170);
+      for (let k = BG_PULSE_TAIL - 1; k >= 0; k--) {
+        const tr = p.t - p.dir * k * step;
+        if (tr < 0 || tr > 1) continue;
+        const pt = quadPoint(a.px, a.py, L.pcx, L.pcy, b.px, b.py, tr);
+        const kk = lerp(a.pk || 1, b.pk || 1, tr);
+        if (k === 0) {
+          ctx.fillStyle = rgba(p.color, 0.26);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 7.5 * kk, 0, TAU); ctx.fill();
+          ctx.fillStyle = rgba(p.color, 0.62);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.2 * kk, 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.96)';
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 1.5 * kk, 0, TAU); ctx.fill();
+        } else {
+          const fade = 1 - k / BG_PULSE_TAIL;
+          ctx.fillStyle = rgba(p.color, 0.34 * fade);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, (2.3 * fade + 0.5) * kk, 0, TAU); ctx.fill();
+        }
+      }
+    }
+
+    // 放电节点闪耀
+    for (const [id, val] of this.flash) {
+      const nd = d.nodes[id];
+      if (!nd) continue;
+      const a = Math.min(1, val);
+      const vr = nd.r * (nd.pk || 1);
+      ctx.fillStyle = rgba(nd.color || '#8fd0ff', 0.16 * a);
+      ctx.beginPath(); ctx.arc(nd.px, nd.py, vr * 3.2 + 6, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba('#ffffff', 0.20 * a);
+      ctx.beginPath(); ctx.arc(nd.px, nd.py, vr * 1.7 + 1.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba('#ffffff', 0.85 * a);
+      ctx.beginPath(); ctx.arc(nd.px, nd.py, vr * 0.7 + 0.8, 0, TAU); ctx.fill();
+    }
+
+    // 涟漪
+    for (const rg of this.rings) {
+      ctx.strokeStyle = rgba(rg.color, Math.max(0, rg.alpha) * 0.8);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, TAU); ctx.stroke();
+    }
+
+    // 搜索命中光环
+    if (this.searchActive) {
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = 'rgba(255,224,102,0.85)';
+      for (const id of this.searchHits) {
+        const nd = d.nodes[id];
+        if (!nd) continue;
+        ctx.beginPath(); ctx.arc(nd.px, nd.py, nd.r * (nd.pk || 1) + 3.5, 0, TAU); ctx.stroke();
+      }
+      // 仅给最匹配的前若干个节点加文字标签，避免堆叠
+      if (this.view.s > 0.55) {
+        for (const id of (this._searchLabelIds || [])) {
+          const nd = d.nodes[id];
+          if (nd) this._label(ctx, nd.title, nd.px, nd.py - nd.r * (nd.pk || 1) - 7, 'rgba(255,232,140,0.96)', 'rgba(8,14,26,0.78)');
+        }
+      }
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+
+    // 选中节点：旋转瞄准环 + 名称
+    if (this.selectedId >= 0) {
+      const nd = d.nodes[this.selectedId];
+      if (nd) {
+        const vr = nd.r * (nd.pk || 1);
+        const pulse = 1 + Math.sin(this._time * 4.2) * 0.12;
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(nd.px, nd.py, (vr + 6) * pulse, 0, TAU); ctx.stroke();
+        ctx.setLineDash([3, 4]);
+        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = rgba(nd.color || '#8fd0ff', 0.95);
+        ctx.beginPath(); ctx.arc(nd.px, nd.py, (vr + 10.5) * pulse, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        this._label(ctx, nd.title, nd.px, nd.py - vr - 15, 'rgba(240,248,255,0.98)', 'rgba(8,14,26,0.82)', true);
+      }
+    }
+    // 仅悬停（未选中）时显示光圈
+    if (this.hoverId >= 0 && this.hoverId !== this.selectedId) {
+      const nd = d.nodes[this.hoverId];
+      if (nd) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(nd.px, nd.py, nd.r * (nd.pk || 1) + 4.5, 0, TAU); ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _label(ctx, text, cx, cy, color, bg, bold) {
+    let s = String(text || '');
+    if (s.length > 18) s = s.slice(0, 17) + '…';
+    ctx.save();
+    ctx.font = (bold ? '600 ' : '500 ') + '11px ' + FONT_ZH;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(s).width;
+    const padX = 5.5, h = 17;
+    const x0 = cx - tw / 2 - padX, y0 = cy - h / 2, w = tw + padX * 2;
+    ctx.fillStyle = bg;
+    if (ctx.roundRect) {
+      ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 4); ctx.fill();
+    } else {
+      ctx.fillRect(x0, y0, w, h);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(s, cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  // ------------------------------------------------------------------ 主循环
+  _loop(ts) {
+    this._raf = requestAnimationFrame(this._loop);
+    if (!this._lastTs) this._lastTs = ts;
+    let dt = (ts - this._lastTs) / 1000;
+    this._lastTs = ts;
+    if (dt > 0.1) dt = 0.1;
+    if (dt <= 0) dt = 0.016;
+
+    if (this.cssW < 2 || this.cssH < 2) return;
+
+    this._updateAnim(dt);
+
+    const ctx = this.ctx, dpr = this.dpr, w = this.cssW, h = this.cssH;
+    // 背景
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!this._bgGrad) {
+      const g = ctx.createRadialGradient(
+        w * 0.5 * dpr, h * 0.46 * dpr, 30 * dpr,
+        w * 0.5 * dpr, h * 0.5 * dpr, Math.max(w, h) * 0.72 * dpr
+      );
+      g.addColorStop(0, '#081423');
+      g.addColorStop(0.55, '#040c18');
+      g.addColorStop(1, '#01040a');
+      this._bgGrad = g;
+    }
+    ctx.fillStyle = this._bgGrad;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    if (this._staticDirty) this.drawStatic();
+    ctx.drawImage(this.staticCanvas, 0, 0);
+
+    // 动态层（css 像素坐标）
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this._drawAnim(ctx);
+  }
+
+  setOptions(o) {
+    if (!o) return;
+    if (o.pulseRate != null) this.pulseRate = clamp(+o.pulseRate || 0, 0, 80);
+    if (o.pulseEnabled != null) this.pulseEnabled = !!o.pulseEnabled;
+    if (o.showLabels != null) { this.showLabels = !!o.showLabels; this._staticDirty = true; }
+    if (o.linkDim != null) { this.linkDim = o.linkDim; this._staticDirty = true; }
+  }
+
+  destroy() {
+    cancelAnimationFrame(this._raf);
+    if (this._ro) this._ro.disconnect();
+    const c = this.canvas;
+    c.removeEventListener('pointerdown', this._onPointerDown);
+    c.removeEventListener('pointermove', this._onPointerMove);
+    c.removeEventListener('pointerup', this._onPointerUp);
+    c.removeEventListener('pointercancel', this._onPointerUp);
+    c.removeEventListener('pointerleave', this._onPointerLeave);
+    c.removeEventListener('wheel', this._onWheel);
+    c.removeEventListener('dblclick', this._onDblClick);
+    c.removeEventListener('contextmenu', this._onContextMenu);
+    if (c.parentElement) c.parentElement.removeChild(c);
+    this.pulses.length = 0; this.rings.length = 0; this.flash.clear();
+  }
+}
+// ============================================================================
+// 50_view.js  —  神经脑图谱主视图（工具栏 + 左侧指标 + 画布 + 右侧详情）
+// ============================================================================
+
+class BrainView extends ItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.renderer = null;
+    this.data = null;
+    this.selectedNodeId = -1;
+    this.selectedRegion = null;
+    this.selectedPath = null;
+    this._refreshT = 0;
+    this._rtTimer = 0;
+    this._searchT = 0;
+    this._searchHits = [];
+    this._wordCache = new Map();
+    this._pendingWordId = -1;
+    this._mounted = false;
+    this._stage = null;
+    this._leftEl = null;
+    this._rightEl = null;
+    this._tipEl = null;
+    this._searchEl = null;
+  }
+
+  getViewType() { return VIEW_TYPE_BRAIN; }
+  getDisplayText() { return '神经脑图谱'; }
+  getIcon() { return 'brain'; }
+
+  async onOpen() {
+    this.contentEl.classList.add('nbg-root');
+    this._buildShell();
+    this._mountRenderer();
+    this._bindVaultEvents();
+    this.rebuild(true);
+    this._rtTimer = window.setInterval(() => this._updateRealtime(), 400);
+    this.registerInterval(this._rtTimer);
+
+    // 启动索引可能尚未完成：稍后再校验一次链接解析数量
+    const self = this;
+    this._laterTimers = [
+      window.setTimeout(function () { self._checkResolvedGrow(); }, 2500),
+      window.setTimeout(function () { self._checkResolvedGrow(); }, 6500),
+    ];
+  }
+
+  async onClose() {
+    if (this._refreshT) window.clearTimeout(this._refreshT);
+    if (this._searchT) window.clearTimeout(this._searchT);
+    if (this._laterTimers) this._laterTimers.forEach(function (t) { window.clearTimeout(t); });
+    if (this.renderer) { this.renderer.destroy(); this.renderer = null; }
+  }
+
+  // ------------------------------------------------------------------ 骨架
+  _buildShell() {
+    const vaultName = (this.app.vault.getName && this.app.vault.getName()) || 'Vault';
+    this.contentEl.innerHTML =
+      '<div class="nbg-shell">' +
+        '<header class="nbg-top">' +
+          '<div class="nbg-brand">' +
+            '<span class="nbg-live"></span>' +
+            '<span class="nbg-brand-t">神经脑图谱</span>' +
+            '<span class="nbg-brand-e">NEURAL BRAIN ATLAS</span>' +
+          '</div>' +
+          '<div class="nbg-searchwrap">' +
+            '<svg class="nbg-sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg>' +
+            '<input class="nbg-search" type="text" placeholder="搜索知识点 / 标签…" spellcheck="false" autocomplete="off"/>' +
+            '<span class="nbg-searchcount"></span>' +
+          '</div>' +
+          '<div class="nbg-btns">' +
+            '<button class="nbg-btn" data-act="fit" title="重置 3D 视角并全览">全览</button>' +
+            '<button class="nbg-btn nbg-btn-on" data-act="pulse" title="神经放电开关">放电</button>' +
+            '<button class="nbg-btn" data-act="rescan" title="重新扫描知识库">重扫</button>' +
+          '</div>' +
+        '</header>' +
+        '<div class="nbg-body">' +
+          '<aside class="nbg-side nbg-left"></aside>' +
+          '<div class="nbg-stage">' +
+            '<div class="nbg-tip" hidden></div>' +
+            '<div class="nbg-hint">拖拽旋转 3D 视角 · Shift+拖拽平移 · 滚轮缩放 · 单击选中 · 双击打开</div>' +
+            '<div class="nbg-vault">' + esc(vaultName) + '</div>' +
+          '</div>' +
+          '<aside class="nbg-side nbg-right"></aside>' +
+        '</div>' +
+      '</div>';
+
+    this._leftEl = this.contentEl.querySelector('.nbg-left');
+    this._rightEl = this.contentEl.querySelector('.nbg-right');
+    this._stage = this.contentEl.querySelector('.nbg-stage');
+    this._tipEl = this.contentEl.querySelector('.nbg-tip');
+    this._searchEl = this.contentEl.querySelector('.nbg-search');
+
+    // 顶栏按钮
+    const top = this.contentEl.querySelector('.nbg-top');
+    top.addEventListener('click', (e) => {
+      const btn = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!btn) return;
+      const act = btn.getAttribute('data-act');
+      if (act === 'fit') {
+        if (this.renderer) this.renderer.resetView();
+      } else if (act === 'pulse') {
+        this.plugin.settings.pulseEnabled = !this.plugin.settings.pulseEnabled;
+        this.plugin.saveData(this.plugin.settings);
+        if (this.renderer) this.renderer.setOptions({ pulseEnabled: this.plugin.settings.pulseEnabled });
+        btn.classList.toggle('nbg-btn-on', this.plugin.settings.pulseEnabled);
+      } else if (act === 'rescan') {
+        this.rebuild(true);
+        new Notice('神经脑图谱：已重新扫描知识库');
+      }
+    });
+
+    // 搜索
+    this._searchEl.addEventListener('input', () => {
+      window.clearTimeout(this._searchT);
+      this._searchT = window.setTimeout(() => {
+        const q = this._searchEl.value;
+        const countEl = this.contentEl.querySelector('.nbg-searchcount');
+        if (!q.trim()) { this._searchHits = []; countEl.textContent = ''; if (this.renderer) this.renderer.setSearch(''); return; }
+        this._searchHits = this.renderer ? this.renderer.setSearch(q) : [];
+        countEl.textContent = this._searchHits.length ? this._searchHits.length + ' 个匹配' : '无匹配';
+      }, 140);
+    });
+    this._searchEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && this._searchHits.length) {
+        this.selectNode(this._searchHits[0].id, true);
+      } else if (e.key === 'Escape') {
+        this._searchEl.value = '';
+        this._searchHits = [];
+        this.contentEl.querySelector('.nbg-searchcount').textContent = '';
+        if (this.renderer) this.renderer.setSearch('');
+        this._searchEl.blur();
+      }
+    });
+
+    // 左侧脑区点击（委托）
+    this._leftEl.addEventListener('click', (e) => {
+      const row = e.target.closest ? e.target.closest('.nbg-regionrow') : null;
+      if (!row) return;
+      const rid = row.getAttribute('data-region');
+      if (this.selectedRegion === rid) this.clearSelection();
+      else this.selectRegion(rid);
+    });
+
+    // 右侧（委托）
+    this._rightEl.addEventListener('click', (e) => {
+      const actEl = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (actEl) {
+        const act = actEl.getAttribute('data-act');
+        if (act === 'back') { this.clearSelection(); return; }
+        if (act === 'open') { this._openSelected(); return; }
+        if (act === 'focus') {
+          if (this.renderer && this.selectedNodeId >= 0) this.renderer.focusNode(this.selectedNodeId);
+          return;
+        }
+      }
+      const nodeEl = e.target.closest ? e.target.closest('[data-node]') : null;
+      if (nodeEl) {
+        const id = Number(nodeEl.getAttribute('data-node'));
+        if (!isNaN(id)) this.selectNode(id, true);
+      }
+    });
+  }
+
+  _mountRenderer() {
+    const self = this;
+    this.renderer = new BrainRenderer(this._stage, {
+      onHover: function (node, e) { self._showTip(node, e); },
+      onHoverMove: function (e) { self._moveTip(e); },
+      onSelectNode: function (node) {
+        self.selectedNodeId = node.id;
+        self.selectedPath = node.path;
+        self.selectedRegion = null;
+        self._renderRight();
+        self._highlightLeftRegion(null);
+      },
+      onSelectEmpty: function () { self.clearSelection(); },
+      onOpenNode: function (node) { self.openNodeFile(node); },
+    });
+    this.renderer.setOptions({
+      pulseRate: this.plugin.settings.pulseRate,
+      pulseEnabled: this.plugin.settings.pulseEnabled,
+      showLabels: this.plugin.settings.showLabels,
+      linkDim: this.plugin.settings.linkDim,
+    });
+  }
+
+  _bindVaultEvents() {
+    const schedule = () => {
+      window.clearTimeout(this._refreshT);
+      this._refreshT = window.setTimeout(() => this.rebuild(false), 1200);
+    };
+    this.registerEvent(this.app.vault.on('create', schedule));
+    this.registerEvent(this.app.vault.on('delete', schedule));
+    this.registerEvent(this.app.vault.on('rename', schedule));
+    this.registerEvent(this.app.vault.on('modify', schedule));
+    // Obsidian 首次完整解析链接后会触发 resolved（只触发一次）→ 强制刷新一次完整图谱
+    this.registerEvent(this.app.metadataCache.on('resolved', () => {
+      const self = this;
+      window.setTimeout(function () { self.rebuild(true); }, 200);
+    }));
+  }
+
+  _checkResolvedGrow() {
+    if (!this.data || this.data.notReady) { this.rebuild(true); return; }
+    const meta = this.app.metadataCache || {};
+    const cur = Object.keys(meta.resolvedLinks || {}).length;
+    if (cur !== this._resolvedCount) this.rebuild(true);
+  }
+
+  // ------------------------------------------------------------------ 数据
+  rebuild(isInitial) {
+    const d = buildBrainData(this.app, this.plugin.settings);
+    if (!d || d.notReady) {
+      if (!this._leftEl) return;
+      this._leftEl.innerHTML = '<div class="nbg-card"><div class="nbg-ct"><span>正在索引知识库…</span></div><div class="nbg-footnote">等待 Obsidian 解析链接关系</div></div>';
+      return;
+    }
+    layoutBrain(d);
+    this.data = d;
+    this._resolvedCount = Object.keys((this.app.metadataCache || {}).resolvedLinks || {}).length;
+
+    // 刷新后按路径恢复选中
+    let keepId = -1;
+    if (this.selectedPath && d.byPath.get(this.selectedPath)) {
+      keepId = d.byPath.get(this.selectedPath).id;
+    }
+    this.selectedNodeId = keepId;
+    if (keepId < 0) this.selectedRegion = null;
+
+    const keepView = this._mounted;
+    if (this.renderer) {
+      this.renderer.setData(d, keepView);
+      if (keepId >= 0) this.renderer.selectNode(keepId, true);
+      if (this.selectedRegion) this.renderer.selectRegion(this.selectedRegion);
+      this.renderer.setSearch(this._searchEl ? this._searchEl.value : '');
+    }
+    this._mounted = true;
+    this._renderLeft();
+    this._renderRight();
+    if (this.selectedNodeId >= 0) this._flashWordCount(this.data.nodes[this.selectedNodeId]);
+  }
+
+  // ------------------------------------------------------------------ 左侧：关键指标
+  _renderLeft() {
+    const d = this.data, st = d.stats;
+    const maxCount = Math.max.apply(null, d.regionStats.map(r => r.count).concat([1]));
+    const cov = Math.round(st.coverage * 100);
+    let h = '';
+
+    h += '<section class="nbg-card">' +
+      '<div class="nbg-ct"><span>知识库总览</span><em>' + esc((this.app.vault.getName && this.app.vault.getName()) || 'VAULT') + '</em></div>' +
+      '<div class="nbg-kpi-grid">' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.totalNotes) + '</b><span>知识点</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.totalLinks) + '</b><span>突触连接</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.uniqueTags) + '</b><span>知识标签</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.avgDeg) + '</b><span>平均连接</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.isolated) + '</b><span>孤立神经元</span></div>' +
+        '<div class="nbg-kpi"><b>' + cov + '%</b><span>连接覆盖率</span></div>' +
+      '</div>' +
+      '<div class="nbg-bar"><i style="width:' + cov + '%"></i></div>' +
+      '<div class="nbg-footnote">双链覆盖率 ' + Math.round(st.coverageReal * 100) + '% · 近 7 天更新 ' + st.recent7 + ' 篇<br>显性双链 ' + fmtNum(st.realLinks) + ' · 同标共激活 ' + fmtNum(st.inferredLinks) + '</div>' +
+    '</section>';
+
+    h += '<section class="nbg-card">' +
+      '<div class="nbg-ct"><span>实时神经活动</span><span class="nbg-live-tag">LIVE</span></div>' +
+      '<div class="nbg-mrow"><span>放电脉冲</span><b class="nbg-rt-rate">—</b></div>' +
+      '<div class="nbg-mrow"><span>活跃神经元</span><b class="nbg-rt-active">0</b></div>' +
+      '<div class="nbg-mrow"><span>传导中冲动</span><b class="nbg-rt-pulse">0</b></div>' +
+      '<div class="nbg-mrow"><span>脑区激活</span><b>' + st.regionsUsed + ' / ' + REGIONS.length + '</b></div>' +
+    '</section>';
+
+    h += '<section class="nbg-card">' +
+      '<div class="nbg-ct"><span>脑区功能区</span><em>' + REGIONS.length + ' REGIONS</em></div>' +
+      '<div class="nbg-regions">';
+    for (const rs of d.regionStats) {
+      const pct = Math.round(rs.count / maxCount * 100);
+      h += '<button class="nbg-regionrow' + (this.selectedRegion === rs.id ? ' is-active' : '') + '" data-region="' + rs.id + '" title="' + esc(rs.role) + '">' +
+        '<i class="nbg-rdot" style="background:' + rs.color + ';box-shadow:0 0 7px ' + rs.color + '"></i>' +
+        '<span class="nbg-rname">' + esc(rs.name) + '</span>' +
+        '<span class="nbg-ren">' + esc(rs.en) + '</span>' +
+        '<span class="nbg-rcount">' + rs.count + '</span>' +
+        '<span class="nbg-rbar"><i style="width:' + pct + '%;background:' + rs.color + '"></i></span>' +
+      '</button>';
+    }
+    h += '</div></section>';
+
+    if (d.topTags && d.topTags.length) {
+      h += '<section class="nbg-card">' +
+        '<div class="nbg-ct"><span>高频知识标签</span><em>TOP TAGS</em></div>' +
+        '<div class="nbg-chips">';
+      for (const pair of d.topTags.slice(0, 12)) {
+        h += '<button class="nbg-chip" data-tag="' + esc(pair[0]) + '" title="搜索该标签">' + esc(pair[0]) + '<em>' + pair[1] + '</em></button>';
+      }
+      h += '</div></section>';
+    }
+
+    this._leftEl.innerHTML = h;
+
+    // 标签 chip → 搜索
+    const self = this;
+    this._leftEl.querySelectorAll('.nbg-chip').forEach(function (el) {
+      el.addEventListener('click', function () {
+        const t = el.getAttribute('data-tag') || '';
+        if (self._searchEl) {
+          self._searchEl.value = t;
+          self._searchEl.dispatchEvent(new Event('input'));
+        }
+      });
+    });
+    this._updateRealtime();
+  }
+
+  _highlightLeftRegion(rid) {
+    if (!this._leftEl) return;
+    this._leftEl.querySelectorAll('.nbg-regionrow').forEach(function (el) {
+      el.classList.toggle('is-active', el.getAttribute('data-region') === rid);
+    });
+  }
+
+  _updateRealtime() {
+    if (!this.renderer || !this._leftEl) return;
+    const rateEl = this._leftEl.querySelector('.nbg-rt-rate');
+    const actEl = this._leftEl.querySelector('.nbg-rt-active');
+    const pulEl = this._leftEl.querySelector('.nbg-rt-pulse');
+    if (rateEl) rateEl.textContent = this.plugin.settings.pulseEnabled ? this.plugin.settings.pulseRate + ' 次/秒' : '已暂停';
+    if (actEl) actEl.textContent = String(this.renderer.flash.size);
+    if (pulEl) pulEl.textContent = String(this.renderer.pulses.length);
+  }
+
+  // ------------------------------------------------------------------ 右侧：详情
+  _renderRight() {
+    if (!this._rightEl) return;
+    const d = this.data;
+    if (!d || d.notReady) { this._rightEl.innerHTML = ''; return; }
+    if (this.selectedNodeId >= 0 && d.nodes[this.selectedNodeId]) return this._renderNodeDetail(d.nodes[this.selectedNodeId]);
+    if (this.selectedRegion && d.rsMap[this.selectedRegion]) return this._renderRegionDetail(d.rsMap[this.selectedRegion]);
+    return this._renderOverview();
+  }
+
+  _connItem(n, w, label) {
+    const right = label ? '<em class="nbg-contag" title="' + esc(label) + '">' + esc(label) + '</em>' : '<em>' + w + '</em>';
+    return '<button class="nbg-conn" data-node="' + n.id + '">' +
+      '<i style="background:' + n.color + '"></i>' +
+      '<span class="nbg-conname">' + esc(n.title) + '</span>' +
+      right + '</button>';
+  }
+
+  _renderNodeDetail(node) {
+    const d = this.data;
+    const rs = REGION_MAP[node.region];
+    const outLinks = [], inLinks = [];
+    for (const li of node.adj) {
+      const L = d.links[li];
+      if (!L) continue;
+      const isS = L.s === node.id, isT = L.t === node.id;
+      if (isS && (L.dir & 1)) outLinks.push({ n: d.nodes[L.t], w: L.w });
+      if (isT && (L.dir & 2)) outLinks.push({ n: d.nodes[L.s], w: L.w });
+      if (isT && (L.dir & 1)) inLinks.push({ n: d.nodes[L.s], w: L.w });
+      if (isS && (L.dir & 2)) inLinks.push({ n: d.nodes[L.t], w: L.w });
+    }
+    outLinks.sort((a, b) => b.w - a.w || b.n.deg - a.n.deg);
+    inLinks.sort((a, b) => b.w - a.w || b.n.deg - a.n.deg);
+    const inferLinks = [];
+    for (const li of node.adj) {
+      const L = d.links[li];
+      if (L && L.inferred) inferLinks.push({ n: d.nodes[L.s === node.id ? L.t : L.s], tag: L.tag });
+    }
+    const dispTags = node.tags.filter(t => !DISPLAY_HIDE_TAGS.has(t));
+    const cachedWords = this._wordCache.get(node.path);
+
+    let h = '';
+    h += '<div class="nbg-dhead">' +
+      '<button class="nbg-linkbtn" data-act="back">← 全览</button>' +
+      '<span class="nbg-badge" style="--c:' + rs.color + '"><i style="background:' + rs.color + '"></i>' + esc(rs.name) + ' · ' + esc(rs.en) + '</span>' +
+    '</div>';
+    h += '<h2 class="nbg-dtitle">' + esc(node.title) + '</h2>';
+    h += '<div class="nbg-dpath" title="' + esc(node.path) + '">' + esc(node.path) + '</div>';
+    h += '<div class="nbg-dm">' +
+      '<div><b>' + node.inD + '</b><span>入链</span></div>' +
+      '<div><b>' + node.outD + '</b><span>出链</span></div>' +
+      '<div><b>' + node.deg + '</b><span>总突触</span></div>' +
+      '<div><b data-words>' + (cachedWords == null ? '…' : fmtNum(cachedWords)) + '</b><span>字数</span></div>' +
+    '</div>';
+    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">功能定位 · ' + esc(rs.role) + '</div>';
+    if (node.secondary && REGION_MAP[node.secondary]) {
+      const s2 = REGION_MAP[node.secondary];
+      h += '<div class="nbg-dmeta">协同脑区：<span style="color:' + s2.color + '">' + esc(s2.name) + '</span> · 最后修改 ' + timeAgo(node.mtime) + '</div>';
+    } else {
+      h += '<div class="nbg-dmeta">最后修改 ' + timeAgo(node.mtime) + '</div>';
+    }
+    if (dispTags.length) {
+      h += '<div class="nbg-chips nbg-chips2">';
+      for (const t of dispTags.slice(0, 14)) h += '<span class="nbg-tag">#' + esc(t) + '</span>';
+      h += '</div>';
+    }
+    h += '<div class="nbg-actions2">' +
+      '<button class="nbg-btn nbg-btn-primary" data-act="open">打开笔记</button>' +
+      '<button class="nbg-btn" data-act="focus">居中聚焦</button>' +
+    '</div>';
+
+    h += '<div class="nbg-ct nbg-ct2"><span>传出突触</span><em>' + outLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (outLinks.length ? outLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">该神经元尚未向外传导</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>传入突触</span><em>' + inLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (inLinks.length ? inLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">尚未被其他神经元引用</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>共激活突触</span><em>' + inferLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (inferLinks.length ? inferLinks.slice(0, 24).map(c => this._connItem(c.n, 0, '#' + c.tag)).join('') : '<div class="nbg-empty">无同标签共激活连接</div>') + '</div>';
+
+    this._rightEl.innerHTML = h;
+    this._flashWordCount(node);
+  }
+
+  _renderRegionDetail(rs) {
+    const d = this.data;
+    let h = '';
+    h += '<div class="nbg-dhead">' +
+      '<button class="nbg-linkbtn" data-act="back">← 全览</button>' +
+      '<span class="nbg-badge" style="--c:' + rs.color + '"><i style="background:' + rs.color + '"></i>' + esc(rs.en) + '</span>' +
+    '</div>';
+    h += '<h2 class="nbg-dtitle" style="color:' + rs.color + '">' + esc(rs.name) + '</h2>';
+    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">' + esc(rs.role) + '</div>';
+    h += '<div class="nbg-rdesc">' + esc(rs.desc) + '</div>';
+    h += '<div class="nbg-dm">' +
+      '<div><b>' + rs.count + '</b><span>知识点</span></div>' +
+      '<div><b>' + fmtNum(rs.internal) + '</b><span>内部突触</span></div>' +
+      '<div><b>' + fmtNum(rs.external) + '</b><span>跨区投射</span></div>' +
+      '<div><b>' + rs.avgDeg + '</b><span>平均连接</span></div>' +
+    '</div>';
+    if (rs.topTags.length) {
+      h += '<div class="nbg-ct nbg-ct2"><span>区域高频标签</span><em>TOP TAGS</em></div><div class="nbg-chips nbg-chips2">';
+      for (const pair of rs.topTags) h += '<span class="nbg-tag" style="border-color:' + rgba(rs.color, 0.35) + '">#' + esc(pair[0]) + '<em>' + pair[1] + '</em></span>';
+      h += '</div>';
+    }
+    h += '<div class="nbg-ct nbg-ct2"><span>区域代表神经元</span><em>TOP NODES</em></div>';
+    h += '<div class="nbg-connlist nbg-connlist-tall">';
+    for (const n of rs.topNodes) {
+      h += '<button class="nbg-conn" data-node="' + n.id + '"><i style="background:' + rs.color + '"></i><span class="nbg-conname">' + esc(n.title) + '</span><em>' + n.deg + '</em></button>';
+    }
+    if (!rs.topNodes.length) h += '<div class="nbg-empty">该区域暂无知识点</div>';
+    h += '</div>';
+    this._rightEl.innerHTML = h;
+  }
+
+  _renderOverview() {
+    const d = this.data, st = d.stats;
+    let h = '';
+    h += '<section class="nbg-card">' +
+      '<div class="nbg-ct"><span>核心枢纽</span><em>TOP HUBS</em></div>' +
+      '<div class="nbg-hubs">';
+    d.hubs.slice(0, 8).forEach(function (n, i) {
+      h += '<button class="nbg-item" data-node="' + n.id + '">' +
+        '<span class="nbg-rank">' + String(i + 1).padStart(2, '0') + '</span>' +
+        '<i class="nbg-dot" style="background:' + n.color + ';box-shadow:0 0 8px ' + n.color + '"></i>' +
+        '<span class="nbg-itemname">' + esc(n.title) + '</span>' +
+        '<span class="nbg-itemdeg">' + n.deg + '</span>' +
+      '</button>';
+    });
+    h += '</div></section>';
+
+    h += '<section class="nbg-card">' +
+      '<div class="nbg-ct"><span>最近进化</span><em>RECENT</em></div>' +
+      '<div class="nbg-hubs">';
+    d.recent.slice(0, 8).forEach(function (n) {
+      h += '<button class="nbg-item" data-node="' + n.id + '">' +
+        '<i class="nbg-dot" style="background:' + n.color + ';box-shadow:0 0 8px ' + n.color + '"></i>' +
+        '<span class="nbg-itemname">' + esc(n.title) + '</span>' +
+        '<span class="nbg-itemtime">' + timeAgo(n.mtime) + '</span>' +
+      '</button>';
+    });
+    h += '</div></section>';
+
+    h += '<section class="nbg-card">' +
+      '<div class="nbg-ct"><span>网络拓扑</span><em>TOPOLOGY</em></div>' +
+      '<div class="nbg-mrow"><span>显性突触（wikilink）</span><b>' + fmtNum(st.realLinks) + '</b></div>' +
+      '<div class="nbg-mrow"><span>共激活突触（同标签）</span><b>' + fmtNum(st.inferredLinks) + '</b></div>' +
+      '<div class="nbg-mrow"><span>脑内突触（同区）</span><b>' + fmtNum(st.internal) + '</b></div>' +
+      '<div class="nbg-mrow"><span>跨区神经投射</span><b>' + fmtNum(st.cross) + '</b></div>' +
+      '<div class="nbg-mrow"><span>突触 / 神经元</span><b>' + st.avgDeg + '</b></div>' +
+      '<div class="nbg-mrow"><span>最大枢纽连接度</span><b>' + (d.hubs[0] ? d.hubs[0].deg : 0) + '</b></div>' +
+      '<div class="nbg-mrow"><span>孤立神经元占比</span><b>' + (st.totalNotes ? Math.round(st.isolated / st.totalNotes * 100) : 0) + '%</b></div>' +
+    '</section>';
+
+    h += '<section class="nbg-card nbg-guide">' +
+      '<div class="nbg-ct"><span>操作指南</span><em>GUIDE</em></div>' +
+      '<div class="nbg-guide-row"><kbd>拖拽</kbd> 神经元云 —— 绕固定脑轮廓旋转 3D 视角</div>' +
+      '<div class="nbg-guide-row"><kbd>单击</kbd> 神经元 —— 查看详情、高亮它的突触</div>' +
+      '<div class="nbg-guide-row"><kbd>双击</kbd> 神经元 —— 直接打开对应笔记</div>' +
+      '<div class="nbg-guide-row"><kbd>单击</kbd> 左侧脑区 —— 查看该功能区画像</div>' +
+      '<div class="nbg-guide-row"><kbd>拖拽</kbd> —— 旋转 3D 视角；<kbd>Shift+拖拽</kbd> 平移；<kbd>滚轮</kbd> 缩放</div>' +
+      '<div class="nbg-guide-row"><kbd>搜索</kbd> —— 高亮匹配的知识点</div>' +
+    '</section>';
+
+    this._rightEl.innerHTML = h;
+  }
+
+  // ------------------------------------------------------------------ 交互动作
+  selectNode(id, reveal) {
+    const d = this.data;
+    if (!d || !d.nodes[id]) return;
+    this.selectedNodeId = id;
+    this.selectedPath = d.nodes[id].path;
+    this.selectedRegion = null;
+    if (this.renderer) {
+      this.renderer.selectNode(id, true);
+      if (reveal) this.renderer.focusNode(id);
+    }
+    this._highlightLeftRegion(null);
+    this._renderRight();
+  }
+
+  selectRegion(rid) {
+    if (!this.data || !this.data.rsMap[rid]) return;
+    this.selectedRegion = rid;
+    this.selectedNodeId = -1;
+    this.selectedPath = null;
+    if (this.renderer) this.renderer.selectRegion(rid);
+    this._highlightLeftRegion(rid);
+    this._renderRight();
+  }
+
+  clearSelection() {
+    this.selectedNodeId = -1;
+    this.selectedRegion = null;
+    this.selectedPath = null;
+    if (this.renderer) this.renderer.clearSelection();
+    this._highlightLeftRegion(null);
+    this._renderRight();
+  }
+
+  _openSelected() {
+    if (this.selectedNodeId >= 0 && this.data && this.data.nodes[this.selectedNodeId]) {
+      this.openNodeFile(this.data.nodes[this.selectedNodeId]);
+    }
+  }
+
+  openNodeFile(node) {
+    const f = this.app.vault.getAbstractFileByPath(node.path);
+    if (!f) { new Notice('未找到笔记文件：' + node.path); return; }
+    const leaf = this.app.workspace.getLeaf(false);
+    if (leaf && leaf.openFile) leaf.openFile(f, { active: true });
+  }
+
+  _flashWordCount(node) {
+    if (!node || this._wordCache.has(node.path)) return;
+    const id = node.id, path = node.path;
+    const f = this.app.vault.getAbstractFileByPath(path);
+    if (!f) return;
+    this._pendingWordId = id;
+    const self = this;
+    this.app.vault.cachedRead(f).then(function (text) {
+      const n = countWords(text);
+      self._wordCache.set(path, n);
+      if (self.selectedNodeId === id) {
+        const b = self._rightEl.querySelector('[data-words]');
+        if (b) b.textContent = fmtNum(n);
+      }
+    }).catch(function () { /* ignore */ });
+  }
+
+  // ------------------------------------------------------------------ Tooltip
+  _showTip(node, e) {
+    if (!this._tipEl) return;
+    if (!node) { this._tipEl.hidden = true; return; }
+    const rs = REGION_MAP[node.region];
+    this._tipEl.hidden = false;
+    this._tipEl.innerHTML =
+      '<div class="nbg-tip-title">' + esc(node.title) + '</div>' +
+      '<div class="nbg-tip-meta"><i style="background:' + rs.color + '"></i>' + esc(rs.name) + ' · ' + node.deg + ' 个突触' + (node.deg === 0 ? '（孤立）' : '') + '</div>';
+    this._moveTip(e);
+  }
+
+  _moveTip(e) {
+    if (!this._tipEl || this._tipEl.hidden) return;
+    const r = this._stage.getBoundingClientRect();
+    let x = e.clientX - r.left + 16, y = e.clientY - r.top + 18;
+    x = Math.max(8, Math.min(x, r.width - 230));
+    y = Math.max(8, Math.min(y, r.height - 64));
+    this._tipEl.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  }
+}
+// ============================================================================
+// 60_plugin.js  —  插件入口 + 设置面板
+// ============================================================================
+
+class BrainSettingTab extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display() {
+    const c = this.containerEl;
+    c.empty();
+    c.createEl('h2', { text: '神经脑图谱 · 设置' });
+
+    new Setting(c)
+      .setName('神经放电速度')
+      .setDesc('每秒新生成的神经冲动数量（0 - 40）')
+      .addSlider((s) => s
+        .setLimits(0, 40, 1)
+        .setValue(this.plugin.settings.pulseRate)
+        .setDynamicTooltip()
+        .onChange((v) => {
+          this.plugin.settings.pulseRate = v;
+          this.plugin.saveSettings();
+          this.plugin.applyRendererOptions();
+        }));
+
+    new Setting(c)
+      .setName('启用神经放电')
+      .setDesc('关闭后画布静止，仅显示静态神经图谱')
+      .addToggle((t) => t
+        .setValue(!!this.plugin.settings.pulseEnabled)
+        .onChange((v) => {
+          this.plugin.settings.pulseEnabled = v;
+          this.plugin.saveSettings();
+          this.plugin.applyRendererOptions();
+        }));
+
+    new Setting(c)
+      .setName('显示脑区名称')
+      .setDesc('在 3D 画布上标注各功能脑区（前额叶 / 顶叶 / 颞叶 / 枕叶 / 小脑 / 脑干 / 运动皮层 / 边缘系统）')
+      .addToggle((t) => t
+        .setValue(!!this.plugin.settings.showLabels)
+        .onChange((v) => {
+          this.plugin.settings.showLabels = v;
+          this.plugin.saveSettings();
+          this.plugin.applyRendererOptions();
+        }));
+
+    new Setting(c)
+      .setName('同标签共激活突触')
+      .setDesc('为同一标签下的知识点自动建立弱连接（每个知识点最多 3 条），让没有被 wikilink 连接的知识点也融入神经网络')
+      .addToggle((t) => t
+        .setValue(this.plugin.settings.inferLinks !== false)
+        .onChange((v) => {
+          this.plugin.settings.inferLinks = v;
+          this.plugin.saveSettings();
+          this.plugin.rebuildOpenViews();
+        }));
+
+    new Setting(c)
+      .setName('突触连线亮度')
+      .setDesc('0.2 很淡 · 1 标准 · 2 明亮')
+      .addSlider((s) => s
+        .setLimits(0.2, 2, 0.1)
+        .setValue(this.plugin.settings.linkDim)
+        .setDynamicTooltip()
+        .onChange((v) => {
+          this.plugin.settings.linkDim = v;
+          this.plugin.saveSettings();
+          this.plugin.applyRendererOptions();
+        }));
+
+    new Setting(c)
+      .setName('排除文件夹')
+      .setDesc('不参与图谱的文件夹路径前缀，多个用英文逗号分隔（如：Templates, 归档）')
+      .addText((t) => t
+        .setPlaceholder('Templates, 归档')
+        .setValue(this.plugin.settings.excludedFolders || '')
+        .onChange((v) => {
+          this.plugin.settings.excludedFolders = v;
+          this.plugin.saveSettings();
+        }));
+
+    new Setting(c)
+      .setName('启动时自动打开')
+      .setDesc('打开 Obsidian 后自动在新标签页呈现神经脑图谱')
+      .addToggle((t) => t
+        .setValue(!!this.plugin.settings.autoOpen)
+        .onChange((v) => {
+          this.plugin.settings.autoOpen = v;
+          this.plugin.saveSettings();
+        }));
+
+    new Setting(c)
+      .setName('重新扫描知识库')
+      .setDesc('立即按最新笔记重建大脑神经图谱')
+      .addButton((b) => b
+        .setButtonText('重新扫描')
+        .onClick(() => {
+          this.plugin.rebuildOpenViews();
+          new Notice('神经脑图谱：已重新扫描知识库');
+        }));
+  }
+}
+
+class NeuralBrainPlugin extends Plugin {
+  async onload() {
+    await this.loadSettings();
+    this._register(); // 供视图调用
+
+    this.registerView(VIEW_TYPE_BRAIN, (leaf) => new BrainView(leaf, this));
+
+    this.addRibbonIcon('brain', '打开神经脑图谱', () => this.activateView());
+
+    this.addCommand({
+      id: 'open-neural-brain-graph',
+      name: '打开神经脑图谱',
+      callback: () => this.activateView(),
+    });
+    this.addCommand({
+      id: 'rescan-neural-brain-graph',
+      name: '重新扫描并重建神经脑图谱',
+      callback: () => {
+        this.rebuildOpenViews();
+        new Notice('神经脑图谱：已重新扫描知识库');
+      },
+    });
+    this.addSettingTab(new BrainSettingTab(this.app, this));
+
+    this.app.workspace.onLayoutReady(() => {
+      if (this.settings.autoOpen) {
+        const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_BRAIN);
+        if (!existing.length) this.activateView();
+      }
+    });
+  }
+
+  _register() {}
+
+  onunload() {
+    // Obsidian 会自动回收 registerView 注册的视图
+  }
+
+  async loadSettings() {
+    const loaded = (await this.loadData()) || {};
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+    if (this.settings.autoOpen == null) this.settings.autoOpen = true;
+  }
+
+  async saveSettings() {
+    await this.saveData(this.settings);
+  }
+
+  getBrainViews() {
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_BRAIN);
+    const out = [];
+    for (const leaf of leaves) {
+      if (leaf.view && leaf.view instanceof BrainView) out.push(leaf.view);
+    }
+    return out;
+  }
+
+  applyRendererOptions() {
+    for (const v of this.getBrainViews()) {
+      if (v.renderer) {
+        v.renderer.setOptions({
+          pulseRate: this.settings.pulseRate,
+          pulseEnabled: this.settings.pulseEnabled,
+          showLabels: this.settings.showLabels,
+          linkDim: this.settings.linkDim,
+        });
+      }
+    }
+  }
+
+  rebuildOpenViews() {
+    for (const v of this.getBrainViews()) v.rebuild(true);
+  }
+
+  async activateView() {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(VIEW_TYPE_BRAIN)[0];
+    if (!leaf) {
+      leaf = workspace.getLeaf('tab');
+      await leaf.setViewState({ type: VIEW_TYPE_BRAIN, active: true });
+    }
+    workspace.revealLeaf(leaf);
+  }
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = NeuralBrainPlugin;
+}
