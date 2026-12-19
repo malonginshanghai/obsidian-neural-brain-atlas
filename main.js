@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   linkDim: 1,           // 连线亮度系数
   excludedFolders: '',  // 排除的文件夹（每行一个）
   maxNodes: 4000,       // 最大渲染节点数（性能保护）
+  language: 'auto',     // 界面语言：auto | zh | en | ja | ko | es | fr | de | ru
 };
 // ============================================================================
 // 05_utils.js  —  通用工具
@@ -58,10 +59,10 @@ function fmtNum(n) {
 function timeAgo(ts) {
   if (!ts) return '—';
   const d = Date.now() - ts;
-  if (d < 60000) return '刚刚';
-  if (d < 3600000) return Math.floor(d / 60000) + ' 分钟前';
-  if (d < 86400000) return Math.floor(d / 3600000) + ' 小时前';
-  if (d < 86400000 * 30) return Math.floor(d / 86400000) + ' 天前';
+  if (d < 60000) return t('time.justNow');
+  if (d < 3600000) return t('time.minAgo', { n: Math.floor(d / 60000) });
+  if (d < 86400000) return t('time.hourAgo', { n: Math.floor(d / 3600000) });
+  if (d < 86400000 * 30) return t('time.dayAgo', { n: Math.floor(d / 86400000) });
   const dt = new Date(ts);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
@@ -262,6 +263,1117 @@ function classifyNote(tags, title, path) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { REGIONS: REGIONS, classifyNote: classifyNote, CLASSIFY_IGNORE_TAGS: CLASSIFY_IGNORE_TAGS, DISPLAY_HIDE_TAGS: DISPLAY_HIDE_TAGS };
 }
+// ============================================================================
+// 15_i18n.js  —  界面多语言（简体中文 / English / 日本語 / 한국어 / Español / Français / Deutsch / Русский）
+//   设置里可选界面语言（或自动跟随 Obsidian），切换后立即重绘所有面板与画布标签。
+// ============================================================================
+const SUPPORTED_LOCALES = ['zh', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'ru'];
+const LOCALE_NAMES = {
+  zh: '简体中文', en: 'English', ja: '日本語', ko: '한국어',
+  es: 'Español', fr: 'Français', de: 'Deutsch', ru: 'Русский',
+};
+
+const I18N = {
+  // ------------------------------------------------------------------ 简体中文
+  zh: {
+    'view.title': '神经脑图谱',
+    'top.brand': '神经脑图谱',
+    'ribbon.open': '打开神经脑图谱',
+    'cmd.open': '打开神经脑图谱',
+    'cmd.rescan': '重新扫描并重建神经脑图谱',
+    'notice.rescanned': '神经脑图谱：已重新扫描知识库',
+    'notice.fileNotFound': '未找到笔记文件：{path}',
+
+    'settings.title': '神经脑图谱 · 设置',
+    'settings.language.name': '界面语言',
+    'settings.language.desc': '选择插件界面语言，切换后立即生效',
+    'settings.language.auto': '自动（跟随 Obsidian）',
+    'settings.pulseRate.name': '神经放电速度',
+    'settings.pulseRate.desc': '每秒新生成的神经冲动数量（0 - 40）',
+    'settings.pulseEnabled.name': '启用神经放电',
+    'settings.pulseEnabled.desc': '关闭后画布静止，仅显示静态神经图谱',
+    'settings.showLabels.name': '显示脑区名称',
+    'settings.showLabels.desc': '在 3D 画布上标注各功能脑区（前额叶 / 顶叶 / 颞叶 / 枕叶 / 小脑 / 脑干 / 运动皮层 / 边缘系统）',
+    'settings.inferLinks.name': '同标签共激活突触',
+    'settings.inferLinks.desc': '为同一标签下的知识点自动建立弱连接（每个知识点最多 3 条），让没有被 wikilink 连接的知识点也融入神经网络',
+    'settings.linkDim.name': '突触连线亮度',
+    'settings.linkDim.desc': '0.2 很淡 · 1 标准 · 2 明亮',
+    'settings.excludedFolders.name': '排除文件夹',
+    'settings.excludedFolders.desc': '不参与图谱的文件夹路径前缀，多个用英文逗号分隔（如：Templates, 归档）',
+    'settings.excludedFolders.placeholder': 'Templates, 归档',
+    'settings.autoOpen.name': '启动时自动打开',
+    'settings.autoOpen.desc': '打开 Obsidian 后自动在新标签页呈现神经脑图谱',
+    'settings.rescan.name': '重新扫描知识库',
+    'settings.rescan.desc': '立即按最新笔记重建大脑神经图谱',
+    'settings.rescan.button': '重新扫描',
+
+    'top.searchPlaceholder': '搜索知识点 / 标签…',
+    'top.fit': '全览',
+    'top.fitTitle': '重置 3D 视角并全览',
+    'top.pulse': '放电',
+    'top.pulseTitle': '神经放电开关',
+    'top.rescan': '重扫',
+    'top.rescanTitle': '重新扫描知识库',
+    'stage.hint': '拖拽旋转 3D 视角 · Shift+拖拽平移 · 滚轮缩放 · 单击选中 · 双击打开',
+    'search.matches': '{n} 个匹配',
+    'search.noMatch': '无匹配',
+    'indexing.title': '正在索引知识库…',
+    'indexing.footnote': '等待 Obsidian 解析链接关系',
+
+    'left.overview': '知识库总览',
+    'left.notes': '知识点',
+    'left.synapses': '突触连接',
+    'left.tags': '知识标签',
+    'left.avgDeg': '平均连接',
+    'left.isolated': '孤立神经元',
+    'left.coverage': '连接覆盖率',
+    'left.footnote1': '双链覆盖率 {coverage}% · 近 7 天更新 {recent7} 篇',
+    'left.footnote2': '显性双链 {real} · 同标共激活 {inferred}',
+    'left.realtime': '实时神经活动',
+    'left.pulseRate': '放电脉冲',
+    'left.pulseRateValue': '{n} 次/秒',
+    'left.pulseRatePaused': '已暂停',
+    'left.activeNeurons': '活跃神经元',
+    'left.pulsesInTransit': '传导中冲动',
+    'left.regionsActive': '脑区激活',
+    'left.regions': '脑区功能区',
+    'left.regionsCount': '{n} 个脑区',
+    'left.topTags': '高频知识标签',
+    'left.searchTag': '搜索该标签',
+
+    'right.topHubs': '核心枢纽',
+    'right.recent': '最近进化',
+    'right.topology': '网络拓扑',
+    'right.realLinks': '显性突触（wikilink）',
+    'right.inferredLinks': '共激活突触（同标签）',
+    'right.internal': '脑内突触（同区）',
+    'right.cross': '跨区神经投射',
+    'right.avgDegree': '突触 / 神经元',
+    'right.maxHub': '最大枢纽连接度',
+    'right.isolatedPct': '孤立神经元占比',
+    'right.guide': '操作指南',
+    'guide.drag': '拖拽 —— 旋转 3D 大脑与神经元云',
+    'guide.clickNeuron': '单击 神经元 —— 查看详情、高亮它的突触',
+    'guide.dblClick': '双击 神经元 —— 直接打开对应笔记',
+    'guide.region': '单击 左侧脑区 —— 查看该功能区画像',
+    'guide.controls': '拖拽 —— 旋转 3D 视角；Shift+拖拽 平移；滚轮 缩放',
+    'guide.search': '搜索 —— 高亮匹配的知识点',
+
+    'right.back': '← 全览',
+    'right.out': '出链',
+    'right.in': '入链',
+    'right.total': '总突触',
+    'right.words': '字数',
+    'right.role': '功能定位 · {role}',
+    'right.coSecondary': '协同脑区：{name}',
+    'right.lastModified': '最后修改 {time}',
+    'right.openNote': '打开笔记',
+    'right.focus': '居中聚焦',
+    'right.outLinks': '传出突触',
+    'right.inLinks': '传入突触',
+    'right.inferLinks': '共激活突触',
+    'right.emptyOut': '该神经元尚未向外传导',
+    'right.emptyIn': '尚未被其他神经元引用',
+    'right.emptyInfer': '无同标签共激活连接',
+    'right.regionTopTags': '区域高频标签',
+    'right.regionTopNodes': '区域代表神经元',
+    'right.emptyRegion': '该区域暂无知识点',
+    'right.points': '知识点',
+    'right.internalSynapses': '内部突触',
+    'right.crossProjections': '跨区投射',
+    'right.avgLinks': '平均连接',
+
+    'tooltip.synapses': '{n} 个突触',
+    'tooltip.isolated': '（孤立）',
+    'canvas.nodes': '节点',
+    'time.justNow': '刚刚',
+    'time.minAgo': '{n} 分钟前',
+    'time.hourAgo': '{n} 小时前',
+    'time.dayAgo': '{n} 天前',
+
+    regions: {
+      prefrontal: { name: '前额叶', role: '决策 · 规划 · 执行控制', desc: '大脑的“总指挥部”，负责目标规划、决策判断与自我管理。收纳任务复盘、经营计划、制度流程与工作方法类知识。' },
+      motor: { name: '运动皮层', role: '执行 · 自动化 · 开发', desc: '把计划转化为动作。收纳 RPA、自动化流程、脚本开发、Agent 技能与大模型接入等“让事情动起来”的知识。' },
+      parietal: { name: '顶叶', role: '数据 · 分析 · 商业', desc: '负责空间感知与多源信息整合。收纳 BI 报表、数据分析、供应链、商品定价、ERP 与企业系统等业务知识。' },
+      temporal: { name: '颞叶', role: '语言 · 学习 · 沟通', desc: '语言理解与记忆的中枢。收纳营销文案、企业微信协同、学习培训、知识库同步与提示词调优类知识。' },
+      occipital: { name: '枕叶', role: '视觉 · 设计 · 影像', desc: '视觉皮层，处理图像与形态。收纳 AI 图像视频、品牌 Logo 设计、幻灯片美化等视觉类知识。' },
+      limbic: { name: '边缘系统', role: '情绪 · 动机 · 记忆', desc: '情绪与长期记忆的所在地（含海马体）。收纳投资理财、生活旅行、健康运动与兴趣类知识。' },
+      cerebellum: { name: '小脑', role: '协调 · 运维 · 基础设施', desc: '维持系统平衡与精细协调。收纳基础设施运维、网络连通、安全渗透、NAS 存储与服务器巡检类知识。' },
+      brainstem: { name: '脑干', role: '基础 · 索引 · 未分类', desc: '生命中枢，连接大脑与身体。收纳索引、归档、目录与暂未归类的原始资料。' },
+    },
+  },
+
+  // ------------------------------------------------------------------ English
+  en: {
+    'view.title': 'Neural Brain Atlas',
+    'top.brand': 'Neural Brain Atlas',
+    'ribbon.open': 'Open Neural Brain Atlas',
+    'cmd.open': 'Open Neural Brain Atlas',
+    'cmd.rescan': 'Rescan vault and rebuild Neural Brain Atlas',
+    'notice.rescanned': 'Neural Brain Atlas: vault rescanned',
+    'notice.fileNotFound': 'Note file not found: {path}',
+
+    'settings.title': 'Neural Brain Atlas · Settings',
+    'settings.language.name': 'Interface language',
+    'settings.language.desc': 'Choose the plugin UI language; changes apply immediately',
+    'settings.language.auto': 'Auto (follow Obsidian)',
+    'settings.pulseRate.name': 'Firing rate',
+    'settings.pulseRate.desc': 'Number of new neural impulses generated per second (0–40)',
+    'settings.pulseEnabled.name': 'Enable firing animation',
+    'settings.pulseEnabled.desc': 'When off, the canvas stays still and shows only the static neural map',
+    'settings.showLabels.name': 'Show region labels',
+    'settings.showLabels.desc': 'Label each functional brain region on the 3D canvas (Prefrontal / Parietal / Temporal / Occipital / Cerebellum / Brainstem / Motor / Limbic)',
+    'settings.inferLinks.name': 'Tag co-activation synapses',
+    'settings.inferLinks.desc': 'Auto-link notes sharing a tag (up to 3 per note) so notes without wikilinks also join the neural network',
+    'settings.linkDim.name': 'Synapse brightness',
+    'settings.linkDim.desc': '0.2 faint · 1 normal · 2 bright',
+    'settings.excludedFolders.name': 'Excluded folders',
+    'settings.excludedFolders.desc': 'Folder path prefixes to exclude, separated by commas (e.g. Templates, Archive)',
+    'settings.excludedFolders.placeholder': 'Templates, Archive',
+    'settings.autoOpen.name': 'Open automatically on startup',
+    'settings.autoOpen.desc': 'Open Neural Brain Atlas in a new tab when Obsidian starts',
+    'settings.rescan.name': 'Rescan vault',
+    'settings.rescan.desc': 'Rebuild the brain neural map from the latest notes right now',
+    'settings.rescan.button': 'Rescan',
+
+    'top.searchPlaceholder': 'Search notes / tags…',
+    'top.fit': 'Fit',
+    'top.fitTitle': 'Reset 3D view and fit all',
+    'top.pulse': 'Firing',
+    'top.pulseTitle': 'Toggle firing animation',
+    'top.rescan': 'Rescan',
+    'top.rescanTitle': 'Rescan vault',
+    'stage.hint': 'Drag to rotate 3D view · Shift+drag to pan · Scroll to zoom · Click to select · Double-click to open',
+    'search.matches': '{n} matches',
+    'search.noMatch': 'No matches',
+    'indexing.title': 'Indexing vault…',
+    'indexing.footnote': 'Waiting for Obsidian to resolve links',
+
+    'left.overview': 'Vault overview',
+    'left.notes': 'Notes',
+    'left.synapses': 'Synapses',
+    'left.tags': 'Tags',
+    'left.avgDeg': 'Avg. links',
+    'left.isolated': 'Isolated neurons',
+    'left.coverage': 'Link coverage',
+    'left.footnote1': 'Wikilink coverage {coverage}% · {recent7} updated in last 7 days',
+    'left.footnote2': 'Explicit links {real} · tag co-activation {inferred}',
+    'left.realtime': 'Live neural activity',
+    'left.pulseRate': 'Firing rate',
+    'left.pulseRateValue': '{n}/s',
+    'left.pulseRatePaused': 'Paused',
+    'left.activeNeurons': 'Active neurons',
+    'left.pulsesInTransit': 'Impulses in transit',
+    'left.regionsActive': 'Active regions',
+    'left.regions': 'Functional regions',
+    'left.regionsCount': '{n} REGIONS',
+    'left.topTags': 'Top tags',
+    'left.searchTag': 'Search this tag',
+
+    'right.topHubs': 'Top hubs',
+    'right.recent': 'Recently updated',
+    'right.topology': 'Network topology',
+    'right.realLinks': 'Explicit synapses (wikilink)',
+    'right.inferredLinks': 'Co-activation synapses (same tag)',
+    'right.internal': 'Internal synapses (same region)',
+    'right.cross': 'Cross-region projections',
+    'right.avgDegree': 'Synapses / neuron',
+    'right.maxHub': 'Max hub degree',
+    'right.isolatedPct': 'Isolated neurons',
+    'right.guide': 'Controls guide',
+    'guide.drag': 'Drag — orbit the 3D brain and neuron cloud',
+    'guide.clickNeuron': 'Click a neuron — inspect details and highlight its synapses',
+    'guide.dblClick': 'Double-click a neuron — open the note directly',
+    'guide.region': 'Click a region on the left — view its functional profile',
+    'guide.controls': 'Drag — rotate 3D view; Shift+drag — pan; wheel — zoom',
+    'guide.search': 'Search — highlight matching notes',
+
+    'right.back': '← Overview',
+    'right.out': 'Out',
+    'right.in': 'In',
+    'right.total': 'Total',
+    'right.words': 'Words',
+    'right.role': 'Functional role · {role}',
+    'right.coSecondary': 'Co-active region: {name}',
+    'right.lastModified': 'Last modified {time}',
+    'right.openNote': 'Open note',
+    'right.focus': 'Focus',
+    'right.outLinks': 'Outgoing synapses',
+    'right.inLinks': 'Incoming synapses',
+    'right.inferLinks': 'Co-activation synapses',
+    'right.emptyOut': 'This neuron has no outgoing synapses yet',
+    'right.emptyIn': 'Not referenced by other neurons yet',
+    'right.emptyInfer': 'No same-tag co-activation links',
+    'right.regionTopTags': 'Top region tags',
+    'right.regionTopNodes': 'Representative neurons',
+    'right.emptyRegion': 'No notes in this region yet',
+    'right.points': 'Notes',
+    'right.internalSynapses': 'Internal synapses',
+    'right.crossProjections': 'Cross projections',
+    'right.avgLinks': 'Avg. links',
+
+    'tooltip.synapses': '{n} synapses',
+    'tooltip.isolated': ' (isolated)',
+    'canvas.nodes': 'NODES',
+    'time.justNow': 'just now',
+    'time.minAgo': '{n}m ago',
+    'time.hourAgo': '{n}h ago',
+    'time.dayAgo': '{n}d ago',
+
+    regions: {
+      prefrontal: { name: 'Prefrontal Cortex', role: 'Decision · Planning · Executive control', desc: 'The brain’s command center for goal planning, decision-making and self-management. Holds reviews, business plans, policies, workflows and methods.' },
+      motor: { name: 'Motor Cortex', role: 'Execution · Automation · Development', desc: 'Turns plans into action. Holds RPA, automated workflows, scripting, Agent skills and LLM integrations.' },
+      parietal: { name: 'Parietal Lobe', role: 'Data · Analysis · Business', desc: 'Integrates spatial awareness and multi-source information. Holds BI reports, data analysis, supply chain, pricing, ERP and enterprise systems.' },
+      temporal: { name: 'Temporal Lobe', role: 'Language · Learning · Communication', desc: 'Center for language and memory. Holds marketing copy, team collaboration, learning, knowledge sync and prompt tuning.' },
+      occipital: { name: 'Occipital Lobe', role: 'Vision · Design · Media', desc: 'Visual cortex for images and form. Holds AI image/video, logo design, slide design and visual knowledge.' },
+      limbic: { name: 'Limbic System', role: 'Emotion · Motivation · Memory', desc: 'Home of emotion and long-term memory (including the hippocampus). Holds investing, travel, health, sports and hobbies.' },
+      cerebellum: { name: 'Cerebellum', role: 'Coordination · Operations · Infrastructure', desc: 'Maintains balance and fine coordination. Holds infrastructure ops, networking, security testing, NAS storage and server inspection.' },
+      brainstem: { name: 'Brainstem', role: 'Basics · Index · Uncategorized', desc: 'Vital link between brain and body. Holds indexes, archives, directories and uncategorized material.' },
+    },
+  },
+
+  // ------------------------------------------------------------------ 日本語
+  ja: {
+    'view.title': 'ニューラル脳アトラス',
+    'top.brand': 'ニューラル脳アトラス',
+    'ribbon.open': 'ニューラル脳アトラスを開く',
+    'cmd.open': 'ニューラル脳アトラスを開く',
+    'cmd.rescan': '保管庫を再スキャンしてニューラル脳アトラスを再構築',
+    'notice.rescanned': 'ニューラル脳アトラス：保管庫を再スキャンしました',
+    'notice.fileNotFound': 'ノートが見つかりません：{path}',
+
+    'settings.title': 'ニューラル脳アトラス · 設定',
+    'settings.language.name': '表示言語',
+    'settings.language.desc': 'プラグインの表示言語を選択します（即時反映）',
+    'settings.language.auto': '自動（Obsidian に従う）',
+    'settings.pulseRate.name': '発火速度',
+    'settings.pulseRate.desc': '1 秒あたりに生成される神経インパルス数（0～40）',
+    'settings.pulseEnabled.name': '発火アニメーションを有効化',
+    'settings.pulseEnabled.desc': 'オフにするとキャンバスは静止し、静的な神経マップのみ表示します',
+    'settings.showLabels.name': '脳領域名を表示',
+    'settings.showLabels.desc': '3D キャンバスに各機能領域を表示（前頭前野／頭頂葉／側頭葉／後頭葉／小脳／脳幹／運動野／大脳辺縁系）',
+    'settings.inferLinks.name': 'タグ共活性シナプス',
+    'settings.inferLinks.desc': '同じタグのノートに弱い接続を自動作成（1 ノート最大 3 本）。wikilink のないノートも神経網に組み込みます',
+    'settings.linkDim.name': 'シナプスの明るさ',
+    'settings.linkDim.desc': '0.2 ごく淡い · 1 標準 · 2 明るい',
+    'settings.excludedFolders.name': '除外フォルダ',
+    'settings.excludedFolders.desc': 'グラフから除外するフォルダパスの接頭辞（カンマ区切り、例：Templates, Archive）',
+    'settings.excludedFolders.placeholder': 'Templates, Archive',
+    'settings.autoOpen.name': '起動時に自動で開く',
+    'settings.autoOpen.desc': 'Obsidian の起動時に新しいタブでニューラル脳アトラスを開きます',
+    'settings.rescan.name': '保管庫を再スキャン',
+    'settings.rescan.desc': '最新のノートで脳の神経マップをすぐに再構築します',
+    'settings.rescan.button': '再スキャン',
+
+    'top.searchPlaceholder': 'ノート / タグを検索…',
+    'top.fit': '全体',
+    'top.fitTitle': '3D 視点をリセットして全体表示',
+    'top.pulse': '発火',
+    'top.pulseTitle': '発火アニメーションの切替',
+    'top.rescan': '再走査',
+    'top.rescanTitle': '保管庫を再スキャン',
+    'stage.hint': 'ドラッグで 3D 回転 · Shift+ドラッグで移動 · ホイールでズーム · クリックで選択 · ダブルクリックで開く',
+    'search.matches': '{n} 件一致',
+    'search.noMatch': '一致なし',
+    'indexing.title': '保管庫をインデックス中…',
+    'indexing.footnote': 'Obsidian のリンク解決を待機中',
+
+    'left.overview': '保管庫の概要',
+    'left.notes': 'ノート',
+    'left.synapses': 'シナプス',
+    'left.tags': 'タグ',
+    'left.avgDeg': '平均接続',
+    'left.isolated': '孤立ニューロン',
+    'left.coverage': '接続率',
+    'left.footnote1': 'ウィキリンク率 {coverage}% · 過去 7 日間に {recent7} 件更新',
+    'left.footnote2': '明示リンク {real} · タグ共活性 {inferred}',
+    'left.realtime': 'リアルタイム神経活動',
+    'left.pulseRate': '発火パルス',
+    'left.pulseRateValue': '{n} 回/秒',
+    'left.pulseRatePaused': '一時停止',
+    'left.activeNeurons': '活動中のニューロン',
+    'left.pulsesInTransit': '伝導中のインパルス',
+    'left.regionsActive': '活性領域',
+    'left.regions': '機能領域',
+    'left.regionsCount': '{n} 領域',
+    'left.topTags': '頻出タグ',
+    'left.searchTag': 'このタグを検索',
+
+    'right.topHubs': '中心ハブ',
+    'right.recent': '最近の更新',
+    'right.topology': 'ネットワークトポロジー',
+    'right.realLinks': '明示シナプス（wikilink）',
+    'right.inferredLinks': '共活性シナプス（同一タグ）',
+    'right.internal': '領域内シナプス（同領域）',
+    'right.cross': '領域間投射',
+    'right.avgDegree': 'シナプス / ニューロン',
+    'right.maxHub': '最大ハブ次数',
+    'right.isolatedPct': '孤立ニューロン率',
+    'right.guide': '操作ガイド',
+    'guide.drag': 'ドラッグ — 3D 脳とニューロン雲を回転',
+    'guide.clickNeuron': 'ニューロンをクリック — 詳細表示とシナプスのハイライト',
+    'guide.dblClick': 'ニューロンをダブルクリック — 対応ノートを開く',
+    'guide.region': '左の領域をクリック — 機能プロフィールを表示',
+    'guide.controls': 'ドラッグ — 3D 回転；Shift+ドラッグ — 移動；ホイール — ズーム',
+    'guide.search': '検索 — 一致するノートをハイライト',
+
+    'right.back': '← 全体',
+    'right.out': '発信',
+    'right.in': '受信',
+    'right.total': '合計シナプス',
+    'right.words': '文字数',
+    'right.role': '機能 · {role}',
+    'right.coSecondary': '協働領域：{name}',
+    'right.lastModified': '最終更新 {time}',
+    'right.openNote': 'ノートを開く',
+    'right.focus': '中央にフォーカス',
+    'right.outLinks': '出力シナプス',
+    'right.inLinks': '入力シナプス',
+    'right.inferLinks': '共活性シナプス',
+    'right.emptyOut': 'このニューロンはまだ出力していません',
+    'right.emptyIn': 'まだ他のニューロンから参照されていません',
+    'right.emptyInfer': '同タグの共活性接続はありません',
+    'right.regionTopTags': '領域の頻出タグ',
+    'right.regionTopNodes': '代表ニューロン',
+    'right.emptyRegion': 'この領域にはまだノートがありません',
+    'right.points': 'ノート',
+    'right.internalSynapses': '内部シナプス',
+    'right.crossProjections': '領域間投射',
+    'right.avgLinks': '平均接続',
+
+    'tooltip.synapses': '{n} シナプス',
+    'tooltip.isolated': '（孤立）',
+    'canvas.nodes': 'ノード',
+    'time.justNow': 'たった今',
+    'time.minAgo': '{n} 分前',
+    'time.hourAgo': '{n} 時間前',
+    'time.dayAgo': '{n} 日前',
+
+    regions: {
+      prefrontal: { name: '前頭前野', role: '意思決定 · 計画 · 実行制御', desc: '目標計画や意思決定、自己管理を担う「総司令部」。振り返り、経営計画、制度、業務フロー、仕事術を収納。' },
+      motor: { name: '運動野', role: '実行 · 自動化 · 開発', desc: '計画を行動に変える領域。RPA、自動化フロー、スクリプト、Agent スキル、LLM 連携を収納。' },
+      parietal: { name: '頭頂葉', role: 'データ · 分析 · ビジネス', desc: '空間認識と多源情報の統合を担う。BI レポート、データ分析、サプライチェーン、価格設定、ERP、業務システムを収納。' },
+      temporal: { name: '側頭葉', role: '言語 · 学習 · コミュニケーション', desc: '言語理解と記憶の中枢。マーケティング文案、チーム連携、学習、ナレッジ同期、プロンプト調整を収納。' },
+      occipital: { name: '後頭葉', role: '視覚 · デザイン · 映像', desc: '画像と形を処理する視覚野。AI 画像・動画、ロゴデザイン、スライド美化などの視覚知識を収納。' },
+      limbic: { name: '大脳辺縁系', role: '感情 · 動機 · 記憶', desc: '感情と長期記憶（海馬を含む）の場所。投資・資産運用、旅行、健康、スポーツ、趣味を収納。' },
+      cerebellum: { name: '小脳', role: '調整 · 運用 · インフラ', desc: 'バランスと精密な調整を維持。インフラ運用、ネットワーク、セキュリティ診断、NAS ストレージ、サーバー点検を収納。' },
+      brainstem: { name: '脳幹', role: '基礎 · 索引 · 未分類', desc: '脳と体をつなぐ生命中枢。索引、アーカイブ、ディレクトリ、未分類資料を収納。' },
+    },
+  },
+
+  // ------------------------------------------------------------------ 한국어
+  ko: {
+    'view.title': '뉴럴 브레인 아틀라스',
+    'top.brand': '뉴럴 브레인 아틀라스',
+    'ribbon.open': '뉴럴 브레인 아틀라스 열기',
+    'cmd.open': '뉴럴 브레인 아틀라스 열기',
+    'cmd.rescan': '보관소를 다시 스캔하고 뉴럴 브레인 아틀라스 재구성',
+    'notice.rescanned': '뉴럴 브레인 아틀라스: 보관소를 다시 스캔했습니다',
+    'notice.fileNotFound': '노트 파일을 찾을 수 없습니다: {path}',
+
+    'settings.title': '뉴럴 브레인 아틀라스 · 설정',
+    'settings.language.name': '인터페이스 언어',
+    'settings.language.desc': '플러그인 UI 언어를 선택합니다. 변경 즉시 적용됩니다.',
+    'settings.language.auto': '자동 (Obsidian 따르기)',
+    'settings.pulseRate.name': '발화 속도',
+    'settings.pulseRate.desc': '초당 새로 생성되는 신경 충격 수 (0~40)',
+    'settings.pulseEnabled.name': '발화 애니메이션 사용',
+    'settings.pulseEnabled.desc': '끄면 캔버스가 정지되고 정적 신경 지도만 표시됩니다',
+    'settings.showLabels.name': '뇌 영역 이름 표시',
+    'settings.showLabels.desc': '3D 캔버스에 각 기능 영역을 표시 (전전두엽 / 두정엽 / 측두엽 / 후두엽 / 소뇌 / 뇌간 / 운동 피질 / 변연계)',
+    'settings.inferLinks.name': '태그 동시 활성화 시냅스',
+    'settings.inferLinks.desc': '같은 태그를 공유하는 노트에 약한 연결을 자동 생성(노트당 최대 3개). 위키링크가 없는 노트도 신경망에 포함됩니다',
+    'settings.linkDim.name': '시냅스 밝기',
+    'settings.linkDim.desc': '0.2 매우 흐림 · 1 표준 · 2 밝음',
+    'settings.excludedFolders.name': '제외할 폴더',
+    'settings.excludedFolders.desc': '그래프에서 제외할 폴더 경로 접두사, 쉼표로 구분 (예: Templates, Archive)',
+    'settings.excludedFolders.placeholder': 'Templates, Archive',
+    'settings.autoOpen.name': '시작 시 자동으로 열기',
+    'settings.autoOpen.desc': 'Obsidian 시작 시 새 탭에서 뉴럴 브레인 아틀라스를 엽니다',
+    'settings.rescan.name': '보관소 다시 스캔',
+    'settings.rescan.desc': '최신 노트로 뇌 신경 지도를 즉시 재구성합니다',
+    'settings.rescan.button': '다시 스캔',
+
+    'top.searchPlaceholder': '노트 / 태그 검색…',
+    'top.fit': '전체',
+    'top.fitTitle': '3D 시점 초기화 및 전체 보기',
+    'top.pulse': '발화',
+    'top.pulseTitle': '발화 애니메이션 전환',
+    'top.rescan': '재스캔',
+    'top.rescanTitle': '보관소 다시 스캔',
+    'stage.hint': '드래그로 3D 회전 · Shift+드래그로 이동 · 스크롤로 확대/축소 · 클릭으로 선택 · 더블클릭으로 열기',
+    'search.matches': '{n}개 일치',
+    'search.noMatch': '일치 없음',
+    'indexing.title': '보관소 색인 중…',
+    'indexing.footnote': 'Obsidian의 링크 분석 대기 중',
+
+    'left.overview': '보관소 개요',
+    'left.notes': '노트',
+    'left.synapses': '시냅스',
+    'left.tags': '태그',
+    'left.avgDeg': '평균 연결',
+    'left.isolated': '고립 뉴런',
+    'left.coverage': '연결 커버리지',
+    'left.footnote1': '위키링크 커버리지 {coverage}% · 최근 7일 {recent7}개 업데이트',
+    'left.footnote2': '명시적 링크 {real} · 태그 동시 활성화 {inferred}',
+    'left.realtime': '실시간 신경 활동',
+    'left.pulseRate': '발화 펄스',
+    'left.pulseRateValue': '초당 {n}회',
+    'left.pulseRatePaused': '일시 정지',
+    'left.activeNeurons': '활성 뉴런',
+    'left.pulsesInTransit': '전달 중인 충격',
+    'left.regionsActive': '활성 영역',
+    'left.regions': '기능 영역',
+    'left.regionsCount': '{n}개 영역',
+    'left.topTags': '자주 쓰는 태그',
+    'left.searchTag': '이 태그 검색',
+
+    'right.topHubs': '핵심 허브',
+    'right.recent': '최근 업데이트',
+    'right.topology': '네트워크 토폴로지',
+    'right.realLinks': '명시적 시냅스 (위키링크)',
+    'right.inferredLinks': '동시 활성화 시냅스 (같은 태그)',
+    'right.internal': '영역 내 시냅스 (같은 영역)',
+    'right.cross': '영역 간 투사',
+    'right.avgDegree': '시냅스 / 뉴런',
+    'right.maxHub': '최대 허브 차수',
+    'right.isolatedPct': '고립 뉴런 비율',
+    'right.guide': '조작 안내',
+    'guide.drag': '드래그 — 3D 뇌와 뉴런 구름 회전',
+    'guide.clickNeuron': '뉴런 클릭 — 상세 정보 확인 및 시냅스 강조',
+    'guide.dblClick': '뉴런 더블클릭 — 해당 노트 열기',
+    'guide.region': '왼쪽 영역 클릭 — 기능 프로필 보기',
+    'guide.controls': '드래그 — 3D 회전; Shift+드래그 — 이동; 휠 — 확대/축소',
+    'guide.search': '검색 — 일치하는 노트 강조',
+
+    'right.back': '← 전체',
+    'right.out': '나가는 링크',
+    'right.in': '들어오는 링크',
+    'right.total': '총 시냅스',
+    'right.words': '단어 수',
+    'right.role': '기능 · {role}',
+    'right.coSecondary': '협동 영역: {name}',
+    'right.lastModified': '마지막 수정 {time}',
+    'right.openNote': '노트 열기',
+    'right.focus': '중앙 포커스',
+    'right.outLinks': '나가는 시냅스',
+    'right.inLinks': '들어오는 시냅스',
+    'right.inferLinks': '동시 활성화 시냅스',
+    'right.emptyOut': '이 뉴런은 아직 나가는 시냅스가 없습니다',
+    'right.emptyIn': '아직 다른 뉴런에서 참조되지 않았습니다',
+    'right.emptyInfer': '같은 태그 동시 활성화 연결이 없습니다',
+    'right.regionTopTags': '영역 인기 태그',
+    'right.regionTopNodes': '대표 뉴런',
+    'right.emptyRegion': '이 영역에는 아직 노트가 없습니다',
+    'right.points': '노트',
+    'right.internalSynapses': '내부 시냅스',
+    'right.crossProjections': '영역 간 투사',
+    'right.avgLinks': '평균 연결',
+
+    'tooltip.synapses': '시냅스 {n}개',
+    'tooltip.isolated': ' (고립)',
+    'canvas.nodes': '노드',
+    'time.justNow': '방금',
+    'time.minAgo': '{n}분 전',
+    'time.hourAgo': '{n}시간 전',
+    'time.dayAgo': '{n}일 전',
+
+    regions: {
+      prefrontal: { name: '전전두엽', role: '의사결정 · 계획 · 실행 제어', desc: '목표 계획, 의사결정, 자기 관리를 담당하는 뇌의 총사령부. 회고, 사업 계획, 제도, 업무 프로세스, 일하는 방법을 보관.' },
+      motor: { name: '운동 피질', role: '실행 · 자동화 · 개발', desc: '계획을 행동으로 옮기는 영역. RPA, 자동화 워크플로, 스크립트, 에이전트 스킬, LLM 연동을 보관.' },
+      parietal: { name: '두정엽', role: '데이터 · 분석 · 비즈니스', desc: '공간 인식과 다중 정보 통합을 담당. BI 리포트, 데이터 분석, 공급망, 가격 책정, ERP, 기업 시스템을 보관.' },
+      temporal: { name: '측두엽', role: '언어 · 학습 · 소통', desc: '언어 이해와 기억의 중심. 마케팅 문안, 협업 도구, 교육, 지식 동기화, 프롬프트 튜닝을 보관.' },
+      occipital: { name: '후두엽', role: '시각 · 디자인 · 영상', desc: '이미지와 형태를 처리하는 시각 피질. AI 이미지·영상, 로고 디자인, 슬라이드 디자인 등 시각 지식을 보관.' },
+      limbic: { name: '변연계', role: '감정 · 동기 · 기억', desc: '감정과 장기 기억(해마 포함)의 자리. 투자·재테크, 여행, 건강, 운동, 취미를 보관.' },
+      cerebellum: { name: '소뇌', role: '조정 · 운영 · 인프라', desc: '시스템 균형과 정밀 조정을 유지. 인프라 운영, 네트워크, 보안 진단, NAS 스토리지, 서버 점검을 보관.' },
+      brainstem: { name: '뇌간', role: '기초 · 색인 · 미분류', desc: '뇌와 몸을 잇는 생명 중추. 색인, 보관, 디렉터리, 미분류 자료를 보관.' },
+    },
+  },
+
+  // ------------------------------------------------------------------ Español
+  es: {
+    'view.title': 'Atlas Cerebral Neural',
+    'top.brand': 'Atlas Cerebral Neural',
+    'ribbon.open': 'Abrir Atlas Cerebral Neural',
+    'cmd.open': 'Abrir Atlas Cerebral Neural',
+    'cmd.rescan': 'Reescanear la bóveda y reconstruir el Atlas Cerebral Neural',
+    'notice.rescanned': 'Atlas Cerebral Neural: bóveda reescaneada',
+    'notice.fileNotFound': 'No se encontró la nota: {path}',
+
+    'settings.title': 'Atlas Cerebral Neural · Ajustes',
+    'settings.language.name': 'Idioma de la interfaz',
+    'settings.language.desc': 'Elige el idioma de la interfaz del plugin; se aplica al instante',
+    'settings.language.auto': 'Automático (seguir Obsidian)',
+    'settings.pulseRate.name': 'Velocidad de disparo',
+    'settings.pulseRate.desc': 'Número de impulsos nerviosos nuevos por segundo (0–40)',
+    'settings.pulseEnabled.name': 'Activar animación de disparo',
+    'settings.pulseEnabled.desc': 'Desactivado, el lienzo queda quieto y muestra solo el mapa neural estático',
+    'settings.showLabels.name': 'Mostrar nombres de regiones',
+    'settings.showLabels.desc': 'Etiqueta cada región cerebral funcional en el lienzo 3D (Prefrontal / Parietal / Temporal / Occipital / Cerebelo / Tronco encefálico / Motor / Límbico)',
+    'settings.inferLinks.name': 'Sinapsis de coactivación por etiqueta',
+    'settings.inferLinks.desc': 'Crea enlaces débiles automáticos entre notas con la misma etiqueta (máx. 3 por nota) para que las notas sin wikilinks también entren en la red',
+    'settings.linkDim.name': 'Brillo de las sinapsis',
+    'settings.linkDim.desc': '0.2 tenue · 1 normal · 2 brillante',
+    'settings.excludedFolders.name': 'Carpetas excluidas',
+    'settings.excludedFolders.desc': 'Prefijos de ruta a excluir, separados por comas (p. ej. Templates, Archivo)',
+    'settings.excludedFolders.placeholder': 'Templates, Archivo',
+    'settings.autoOpen.name': 'Abrir automáticamente al iniciar',
+    'settings.autoOpen.desc': 'Abre el Atlas Cerebral Neural en una pestaña nueva al iniciar Obsidian',
+    'settings.rescan.name': 'Reescanear bóveda',
+    'settings.rescan.desc': 'Reconstruye ahora el mapa neural del cerebro con las notas más recientes',
+    'settings.rescan.button': 'Reescanear',
+
+    'top.searchPlaceholder': 'Buscar notas / etiquetas…',
+    'top.fit': 'Ajustar',
+    'top.fitTitle': 'Restablecer vista 3D y ajustar todo',
+    'top.pulse': 'Disparo',
+    'top.pulseTitle': 'Activar/desactivar animación de disparo',
+    'top.rescan': 'Reescanear',
+    'top.rescanTitle': 'Reescanear bóveda',
+    'stage.hint': 'Arrastra para girar la vista 3D · Shift+arrastrar para desplazar · Rueda para zoom · Clic para seleccionar · Doble clic para abrir',
+    'search.matches': '{n} coincidencias',
+    'search.noMatch': 'Sin coincidencias',
+    'indexing.title': 'Indexando la bóveda…',
+    'indexing.footnote': 'Esperando a que Obsidian resuelva los enlaces',
+
+    'left.overview': 'Resumen de la bóveda',
+    'left.notes': 'Notas',
+    'left.synapses': 'Sinapsis',
+    'left.tags': 'Etiquetas',
+    'left.avgDeg': 'Enlaces medios',
+    'left.isolated': 'Neuronas aisladas',
+    'left.coverage': 'Cobertura de enlaces',
+    'left.footnote1': 'Cobertura de wikilinks {coverage}% · {recent7} actualizadas en 7 días',
+    'left.footnote2': 'Enlaces explícitos {real} · coactivación por etiqueta {inferred}',
+    'left.realtime': 'Actividad neural en vivo',
+    'left.pulseRate': 'Tasa de disparo',
+    'left.pulseRateValue': '{n}/s',
+    'left.pulseRatePaused': 'En pausa',
+    'left.activeNeurons': 'Neuronas activas',
+    'left.pulsesInTransit': 'Impulsos en tránsito',
+    'left.regionsActive': 'Regiones activas',
+    'left.regions': 'Regiones funcionales',
+    'left.regionsCount': '{n} REGIONES',
+    'left.topTags': 'Etiquetas frecuentes',
+    'left.searchTag': 'Buscar esta etiqueta',
+
+    'right.topHubs': 'Hubs principales',
+    'right.recent': 'Actualizadas recientemente',
+    'right.topology': 'Topología de red',
+    'right.realLinks': 'Sinapsis explícitas (wikilink)',
+    'right.inferredLinks': 'Sinapsis de coactivación (misma etiqueta)',
+    'right.internal': 'Sinapsis internas (misma región)',
+    'right.cross': 'Proyecciones entre regiones',
+    'right.avgDegree': 'Sinapsis / neurona',
+    'right.maxHub': 'Grado máximo de hub',
+    'right.isolatedPct': 'Neuronas aisladas',
+    'right.guide': 'Guía de controles',
+    'guide.drag': 'Arrastrar — girar el cerebro 3D y la nube de neuronas',
+    'guide.clickNeuron': 'Clic en una neurona — ver detalles y resaltar sus sinapsis',
+    'guide.dblClick': 'Doble clic en una neurona — abrir la nota directamente',
+    'guide.region': 'Clic en una región de la izquierda — ver su perfil funcional',
+    'guide.controls': 'Arrastrar — girar vista 3D; Shift+arrastrar — desplazar; rueda — zoom',
+    'guide.search': 'Buscar — resaltar notas coincidentes',
+
+    'right.back': '← Resumen',
+    'right.out': 'Salientes',
+    'right.in': 'Entrantes',
+    'right.total': 'Total',
+    'right.words': 'Palabras',
+    'right.role': 'Función · {role}',
+    'right.coSecondary': 'Región coactiva: {name}',
+    'right.lastModified': 'Última modificación {time}',
+    'right.openNote': 'Abrir nota',
+    'right.focus': 'Centrar',
+    'right.outLinks': 'Sinapsis salientes',
+    'right.inLinks': 'Sinapsis entrantes',
+    'right.inferLinks': 'Sinapsis de coactivación',
+    'right.emptyOut': 'Esta neurona aún no tiene sinapsis salientes',
+    'right.emptyIn': 'Aún no la referencian otras neuronas',
+    'right.emptyInfer': 'Sin enlaces de coactivación por etiqueta',
+    'right.regionTopTags': 'Etiquetas frecuentes de la región',
+    'right.regionTopNodes': 'Neuronas representativas',
+    'right.emptyRegion': 'Aún no hay notas en esta región',
+    'right.points': 'Notas',
+    'right.internalSynapses': 'Sinapsis internas',
+    'right.crossProjections': 'Proyecciones cruzadas',
+    'right.avgLinks': 'Enlaces medios',
+
+    'tooltip.synapses': '{n} sinapsis',
+    'tooltip.isolated': ' (aislada)',
+    'canvas.nodes': 'NODOS',
+    'time.justNow': 'ahora mismo',
+    'time.minAgo': 'hace {n} min',
+    'time.hourAgo': 'hace {n} h',
+    'time.dayAgo': 'hace {n} d',
+
+    regions: {
+      prefrontal: { name: 'Corteza prefrontal', role: 'Decisión · Planificación · Control ejecutivo', desc: 'Centro de mando del cerebro para planificar metas, decidir y gestionarse. Guarda revisiones, planes de negocio, políticas, flujos y métodos.' },
+      motor: { name: 'Corteza motora', role: 'Ejecución · Automatización · Desarrollo', desc: 'Convierte planes en acciones. Guarda RPA, flujos automatizados, scripts, habilidades de Agent e integraciones de LLM.' },
+      parietal: { name: 'Lóbulo parietal', role: 'Datos · Análisis · Negocio', desc: 'Integra la percepción espacial y la información de múltiples fuentes. Guarda informes BI, análisis de datos, cadena de suministro, precios, ERP y sistemas empresariales.' },
+      temporal: { name: 'Lóbulo temporal', role: 'Lenguaje · Aprendizaje · Comunicación', desc: 'Centro del lenguaje y la memoria. Guarda textos de marketing, colaboración, formación, sincronización de conocimiento y ajuste de prompts.' },
+      occipital: { name: 'Lóbulo occipital', role: 'Visión · Diseño · Medios', desc: 'Corteza visual para imágenes y formas. Guarda IA de imagen y vídeo, diseño de logos, presentaciones y conocimiento visual.' },
+      limbic: { name: 'Sistema límbico', role: 'Emoción · Motivación · Memoria', desc: 'Sede de las emociones y la memoria a largo plazo (incluido el hipocampo). Guarda inversiones, viajes, salud, deportes y aficiones.' },
+      cerebellum: { name: 'Cerebelo', role: 'Coordinación · Operaciones · Infraestructura', desc: 'Mantiene el equilibrio y la coordinación fina. Guarda operaciones de infraestructura, redes, seguridad, NAS e inspección de servidores.' },
+      brainstem: { name: 'Tronco encefálico', role: 'Base · Índice · Sin clasificar', desc: 'Centro vital que conecta cerebro y cuerpo. Guarda índices, archivos, directorios y material sin clasificar.' },
+    },
+  },
+
+  // ------------------------------------------------------------------ Français
+  fr: {
+    'view.title': 'Atlas Cérébral Neural',
+    'top.brand': 'Atlas Cérébral Neural',
+    'ribbon.open': 'Ouvrir l’Atlas cérébral neural',
+    'cmd.open': 'Ouvrir l’Atlas cérébral neural',
+    'cmd.rescan': 'Rescanner la bibliothèque et reconstruire l’Atlas cérébral neural',
+    'notice.rescanned': 'Atlas Cérébral Neural : bibliothèque rescannée',
+    'notice.fileNotFound': 'Fichier de note introuvable : {path}',
+
+    'settings.title': 'Atlas Cérébral Neural · Paramètres',
+    'settings.language.name': 'Langue de l’interface',
+    'settings.language.desc': 'Choisissez la langue de l’interface du plugin ; appliqué immédiatement',
+    'settings.language.auto': 'Automatique (suivre Obsidian)',
+    'settings.pulseRate.name': 'Fréquence de décharge',
+    'settings.pulseRate.desc': 'Nombre de nouveaux influx nerveux par seconde (0–40)',
+    'settings.pulseEnabled.name': 'Activer l’animation de décharge',
+    'settings.pulseEnabled.desc': 'Désactivé, la toile reste figée et n’affiche que la carte neurale statique',
+    'settings.showLabels.name': 'Afficher les noms de régions',
+    'settings.showLabels.desc': 'Étiqueter chaque région cérébrale fonctionnelle sur la toile 3D (Préfrontal / Pariétal / Temporal / Occipital / Cervelet / Tronc cérébral / Moteur / Limbique)',
+    'settings.inferLinks.name': 'Synapses de coactivation par tag',
+    'settings.inferLinks.desc': 'Relie automatiquement les notes partageant un tag (3 max par note) pour intégrer aussi les notes sans wikilinks',
+    'settings.linkDim.name': 'Luminosité des synapses',
+    'settings.linkDim.desc': '0,2 très pâle · 1 normal · 2 lumineux',
+    'settings.excludedFolders.name': 'Dossiers exclus',
+    'settings.excludedFolders.desc': 'Préfixes de chemin à exclure, séparés par des virgules (ex. Templates, Archives)',
+    'settings.excludedFolders.placeholder': 'Templates, Archives',
+    'settings.autoOpen.name': 'Ouvrir automatiquement au démarrage',
+    'settings.autoOpen.desc': 'Ouvre l’Atlas cérébral neural dans un nouvel onglet au démarrage d’Obsidian',
+    'settings.rescan.name': 'Rescanner la bibliothèque',
+    'settings.rescan.desc': 'Reconstruit immédiatement la carte neurale du cerveau avec les notes récentes',
+    'settings.rescan.button': 'Rescanner',
+
+    'top.searchPlaceholder': 'Rechercher notes / tags…',
+    'top.fit': 'Ajuster',
+    'top.fitTitle': 'Réinitialiser la vue 3D et tout ajuster',
+    'top.pulse': 'Décharge',
+    'top.pulseTitle': 'Activer/désactiver l’animation de décharge',
+    'top.rescan': 'Rescanner',
+    'top.rescanTitle': 'Rescanner la bibliothèque',
+    'stage.hint': 'Glisser pour tourner la vue 3D · Maj+glisser pour déplacer · Molette pour zoomer · Clic pour sélectionner · Double-clic pour ouvrir',
+    'search.matches': '{n} correspondances',
+    'search.noMatch': 'Aucune correspondance',
+    'indexing.title': 'Indexation de la bibliothèque…',
+    'indexing.footnote': 'En attente de la résolution des liens par Obsidian',
+
+    'left.overview': 'Aperçu de la bibliothèque',
+    'left.notes': 'Notes',
+    'left.synapses': 'Synapses',
+    'left.tags': 'Tags',
+    'left.avgDeg': 'Liens moyens',
+    'left.isolated': 'Neurones isolés',
+    'left.coverage': 'Couverture des liens',
+    'left.footnote1': 'Couverture wikilinks {coverage} % · {recent7} mises à jour en 7 jours',
+    'left.footnote2': 'Liens explicites {real} · coactivation par tag {inferred}',
+    'left.realtime': 'Activité neurale en direct',
+    'left.pulseRate': 'Fréquence de décharge',
+    'left.pulseRateValue': '{n}/s',
+    'left.pulseRatePaused': 'En pause',
+    'left.activeNeurons': 'Neurones actifs',
+    'left.pulsesInTransit': 'Influx en transit',
+    'left.regionsActive': 'Régions actives',
+    'left.regions': 'Régions fonctionnelles',
+    'left.regionsCount': '{n} RÉGIONS',
+    'left.topTags': 'Tags fréquents',
+    'left.searchTag': 'Rechercher ce tag',
+
+    'right.topHubs': 'Hubs principaux',
+    'right.recent': 'Mises à jour récentes',
+    'right.topology': 'Topologie du réseau',
+    'right.realLinks': 'Synapses explicites (wikilink)',
+    'right.inferredLinks': 'Synapses de coactivation (même tag)',
+    'right.internal': 'Synapses internes (même région)',
+    'right.cross': 'Projections inter-régions',
+    'right.avgDegree': 'Synapses / neurone',
+    'right.maxHub': 'Degré max du hub',
+    'right.isolatedPct': 'Neurones isolés',
+    'right.guide': 'Guide des contrôles',
+    'guide.drag': 'Glisser — pivoter le cerveau 3D et le nuage de neurones',
+    'guide.clickNeuron': 'Clic sur un neurone — voir les détails et surligner ses synapses',
+    'guide.dblClick': 'Double-clic sur un neurone — ouvrir la note directement',
+    'guide.region': 'Clic sur une région à gauche — voir son profil fonctionnel',
+    'guide.controls': 'Glisser — tourner la vue 3D ; Maj+glisser — déplacer ; molette — zoom',
+    'guide.search': 'Rechercher — surligner les notes correspondantes',
+
+    'right.back': '← Aperçu',
+    'right.out': 'Sortants',
+    'right.in': 'Entrants',
+    'right.total': 'Total',
+    'right.words': 'Mots',
+    'right.role': 'Fonction · {role}',
+    'right.coSecondary': 'Région coactive : {name}',
+    'right.lastModified': 'Dernière modification {time}',
+    'right.openNote': 'Ouvrir la note',
+    'right.focus': 'Centrer',
+    'right.outLinks': 'Synapses sortants',
+    'right.inLinks': 'Synapses entrants',
+    'right.inferLinks': 'Synapses de coactivation',
+    'right.emptyOut': 'Ce neurone n’a pas encore de synapses sortants',
+    'right.emptyIn': 'Pas encore référencé par d’autres neurones',
+    'right.emptyInfer': 'Aucun lien de coactivation par tag',
+    'right.regionTopTags': 'Tags fréquents de la région',
+    'right.regionTopNodes': 'Neurones représentatifs',
+    'right.emptyRegion': 'Aucune note dans cette région pour l’instant',
+    'right.points': 'Notes',
+    'right.internalSynapses': 'Synapses internes',
+    'right.crossProjections': 'Projections croisées',
+    'right.avgLinks': 'Liens moyens',
+
+    'tooltip.synapses': '{n} synapses',
+    'tooltip.isolated': ' (isolé)',
+    'canvas.nodes': 'NŒUDS',
+    'time.justNow': 'à l’instant',
+    'time.minAgo': 'il y a {n} min',
+    'time.hourAgo': 'il y a {n} h',
+    'time.dayAgo': 'il y a {n} j',
+
+    regions: {
+      prefrontal: { name: 'Cortex préfrontal', role: 'Décision · Planification · Contrôle exécutif', desc: 'Centre de commandement du cerveau : planification d’objectifs, décision et autocontrôle. Contient bilans, plans d’affaires, politiques, processus et méthodes.' },
+      motor: { name: 'Cortex moteur', role: 'Exécution · Automatisation · Développement', desc: 'Transforme les plans en actions. Contient RPA, workflows automatisés, scripts, compétences Agent et intégrations LLM.' },
+      parietal: { name: 'Lobe pariétal', role: 'Données · Analyse · Affaires', desc: 'Intègre la perception spatiale et les informations multi-sources. Contient rapports BI, analyses de données, supply chain, tarification, ERP et systèmes d’entreprise.' },
+      temporal: { name: 'Lobe temporal', role: 'Langage · Apprentissage · Communication', desc: 'Centre du langage et de la mémoire. Contient contenus marketing, collaboration, formation, synchronisation des connaissances et réglage de prompts.' },
+      occipital: { name: 'Lobe occipital', role: 'Vision · Design · Médias', desc: 'Cortex visuel pour images et formes. Contient IA image et vidéo, design de logos, présentations et savoir visuel.' },
+      limbic: { name: 'Système limbique', role: 'Émotion · Motivation · Mémoire', desc: 'Siège des émotions et de la mémoire à long terme (hippocampe inclus). Contient investissements, voyages, santé, sport et loisirs.' },
+      cerebellum: { name: 'Cervelet', role: 'Coordination · Exploitation · Infrastructure', desc: 'Maintient l’équilibre et la coordination fine. Contient exploitation d’infrastructure, réseau, sécurité, stockage NAS et inspection de serveurs.' },
+      brainstem: { name: 'Tronc cérébral', role: 'Base · Index · Non classé', desc: 'Centre vital reliant le cerveau au corps. Contient index, archives, répertoires et éléments non classés.' },
+    },
+  },
+
+  // ------------------------------------------------------------------ Deutsch
+  de: {
+    'view.title': 'Neuraler Hirnatlas',
+    'top.brand': 'Neuraler Hirnatlas',
+    'ribbon.open': 'Neuralen Hirnatlas öffnen',
+    'cmd.open': 'Neuralen Hirnatlas öffnen',
+    'cmd.rescan': 'Vault neu scannen und neuralen Hirnatlas neu aufbauen',
+    'notice.rescanned': 'Neuraler Hirnatlas: Vault neu gescannt',
+    'notice.fileNotFound': 'Notizdatei nicht gefunden: {path}',
+
+    'settings.title': 'Neuraler Hirnatlas · Einstellungen',
+    'settings.language.name': 'Oberflächensprache',
+    'settings.language.desc': 'Sprache der Plugin-Oberfläche wählen; Änderungen wirken sofort',
+    'settings.language.auto': 'Automatisch (Obsidian folgen)',
+    'settings.pulseRate.name': 'Feuerungsrate',
+    'settings.pulseRate.desc': 'Neue Nervenimpulse pro Sekunde (0–40)',
+    'settings.pulseEnabled.name': 'Feuerungsanimation aktivieren',
+    'settings.pulseEnabled.desc': 'Aus: Die Zeichenfläche bleibt statisch und zeigt nur die neuronale Karte',
+    'settings.showLabels.name': 'Regionsnamen anzeigen',
+    'settings.showLabels.desc': 'Jede funktionelle Hirnregion auf der 3D-Leinwand beschriften (Präfrontal / Parietal / Temporal / Okzipital / Kleinhirn / Hirnstamm / Motorisch / Limbisch)',
+    'settings.inferLinks.name': 'Tag-Koaktivierungssynapsen',
+    'settings.inferLinks.desc': 'Notizen mit gleichem Tag automatisch schwach verbinden (max. 3 pro Notiz), damit auch Notizen ohne Wikilinks ins Netzwerk kommen',
+    'settings.linkDim.name': 'Synapsenhelligkeit',
+    'settings.linkDim.desc': '0,2 sehr blass · 1 normal · 2 hell',
+    'settings.excludedFolders.name': 'Ausgeschlossene Ordner',
+    'settings.excludedFolders.desc': 'Auszuschließende Ordnerpfade, durch Kommas getrennt (z. B. Templates, Archiv)',
+    'settings.excludedFolders.placeholder': 'Templates, Archiv',
+    'settings.autoOpen.name': 'Beim Start automatisch öffnen',
+    'settings.autoOpen.desc': 'Öffnet den neuralen Hirnatlas beim Start von Obsidian in einem neuen Tab',
+    'settings.rescan.name': 'Vault neu scannen',
+    'settings.rescan.desc': 'Die neuronale Hirnkarte sofort aus den neuesten Notizen neu aufbauen',
+    'settings.rescan.button': 'Neu scannen',
+
+    'top.searchPlaceholder': 'Notizen / Tags suchen…',
+    'top.fit': 'Einpassen',
+    'top.fitTitle': '3D-Ansicht zurücksetzen und alles einpassen',
+    'top.pulse': 'Feuerung',
+    'top.pulseTitle': 'Feuerungsanimation umschalten',
+    'top.rescan': 'Neu scannen',
+    'top.rescanTitle': 'Vault neu scannen',
+    'stage.hint': 'Ziehen zum Drehen der 3D-Ansicht · Umschalt+Ziehen zum Verschieben · Rad zum Zoomen · Klick zum Auswählen · Doppelklick zum Öffnen',
+    'search.matches': '{n} Treffer',
+    'search.noMatch': 'Keine Treffer',
+    'indexing.title': 'Vault wird indexiert…',
+    'indexing.footnote': 'Warte auf die Linkauflösung durch Obsidian',
+
+    'left.overview': 'Vault-Übersicht',
+    'left.notes': 'Notizen',
+    'left.synapses': 'Synapsen',
+    'left.tags': 'Tags',
+    'left.avgDeg': 'Ø Verknüpfungen',
+    'left.isolated': 'Isolierte Neuronen',
+    'left.coverage': 'Verknüpfungsabdeckung',
+    'left.footnote1': 'Wikilink-Abdeckung {coverage} % · {recent7} in den letzten 7 Tagen aktualisiert',
+    'left.footnote2': 'Explizite Links {real} · Tag-Koaktivierung {inferred}',
+    'left.realtime': 'Live-Nervenaktivität',
+    'left.pulseRate': 'Feuerungsrate',
+    'left.pulseRateValue': '{n}/s',
+    'left.pulseRatePaused': 'Pausiert',
+    'left.activeNeurons': 'Aktive Neuronen',
+    'left.pulsesInTransit': 'Impulse unterwegs',
+    'left.regionsActive': 'Aktive Regionen',
+    'left.regions': 'Funktionelle Regionen',
+    'left.regionsCount': '{n} REGIONEN',
+    'left.topTags': 'Häufige Tags',
+    'left.searchTag': 'Diesen Tag suchen',
+
+    'right.topHubs': 'Top-Hubs',
+    'right.recent': 'Kürzlich aktualisiert',
+    'right.topology': 'Netzwerktopologie',
+    'right.realLinks': 'Explizite Synapsen (Wikilink)',
+    'right.inferredLinks': 'Koaktivierungssynapsen (gleicher Tag)',
+    'right.internal': 'Interne Synapsen (gleiche Region)',
+    'right.cross': 'Regionübergreifende Projektionen',
+    'right.avgDegree': 'Synapsen / Neuron',
+    'right.maxHub': 'Max. Hub-Grad',
+    'right.isolatedPct': 'Isolierte Neuronen',
+    'right.guide': 'Bedienungshilfe',
+    'guide.drag': 'Ziehen — 3D-Gehirn und Neuronenvolke drehen',
+    'guide.clickNeuron': 'Neuron anklicken — Details anzeigen und Synapsen hervorheben',
+    'guide.dblClick': 'Doppelklick auf Neuron — Notiz direkt öffnen',
+    'guide.region': 'Region links anklicken — Funktionsprofil anzeigen',
+    'guide.controls': 'Ziehen — 3D-Ansicht drehen; Umschalt+Ziehen — verschieben; Rad — zoomen',
+    'guide.search': 'Suchen — passende Notizen hervorheben',
+
+    'right.back': '← Übersicht',
+    'right.out': 'Aus',
+    'right.in': 'Ein',
+    'right.total': 'Gesamt',
+    'right.words': 'Wörter',
+    'right.role': 'Funktion · {role}',
+    'right.coSecondary': 'Koaktive Region: {name}',
+    'right.lastModified': 'Zuletzt geändert {time}',
+    'right.openNote': 'Notiz öffnen',
+    'right.focus': 'Fokussieren',
+    'right.outLinks': 'Ausgehende Synapsen',
+    'right.inLinks': 'Eingehende Synapsen',
+    'right.inferLinks': 'Koaktivierungssynapsen',
+    'right.emptyOut': 'Dieses Neuron hat noch keine ausgehenden Synapsen',
+    'right.emptyIn': 'Noch von keinem anderen Neuron referenziert',
+    'right.emptyInfer': 'Keine Koaktivierungslinks mit gleichem Tag',
+    'right.regionTopTags': 'Häufige Regions-Tags',
+    'right.regionTopNodes': 'Repräsentative Neuronen',
+    'right.emptyRegion': 'Noch keine Notizen in dieser Region',
+    'right.points': 'Notizen',
+    'right.internalSynapses': 'Interne Synapsen',
+    'right.crossProjections': 'Querprojektionen',
+    'right.avgLinks': 'Ø Verknüpfungen',
+
+    'tooltip.synapses': '{n} Synapsen',
+    'tooltip.isolated': ' (isoliert)',
+    'canvas.nodes': 'KNOTEN',
+    'time.justNow': 'gerade eben',
+    'time.minAgo': 'vor {n} Min.',
+    'time.hourAgo': 'vor {n} Std.',
+    'time.dayAgo': 'vor {n} Tgn.',
+
+    regions: {
+      prefrontal: { name: 'Präfrontaler Kortex', role: 'Entscheidung · Planung · Exekutivkontrolle', desc: 'Kommandozentrale des Gehirns für Zielplanung, Entscheidungen und Selbststeuerung. Enthält Reviews, Geschäftspläne, Richtlinien, Prozesse und Methoden.' },
+      motor: { name: 'Motorischer Kortex', role: 'Ausführung · Automatisierung · Entwicklung', desc: 'Macht aus Plänen Taten. Enthält RPA, automatisierte Workflows, Skripte, Agent-Skills und LLM-Integrationen.' },
+      parietal: { name: 'Parietallappen', role: 'Daten · Analyse · Business', desc: 'Integriert Raumwahrnehmung und Informationen aus mehreren Quellen. Enthält BI-Berichte, Datenanalysen, Lieferkette, Preisgestaltung, ERP und Unternehmenssysteme.' },
+      temporal: { name: 'Temporallappen', role: 'Sprache · Lernen · Kommunikation', desc: 'Zentrum für Sprache und Gedächtnis. Enthält Marketingtexte, Zusammenarbeit, Schulungen, Wissenssynchronisation und Prompt-Tuning.' },
+      occipital: { name: 'Okzipitallappen', role: 'Sehen · Design · Medien', desc: 'Sehrinde für Bilder und Formen. Enthält KI-Bild und -Video, Logodesign, Präsentationen und visuelles Wissen.' },
+      limbic: { name: 'Limbisches System', role: 'Emotion · Motivation · Gedächtnis', desc: 'Sitz von Emotionen und Langzeitgedächtnis (inkl. Hippocampus). Enthält Investieren, Reisen, Gesundheit, Sport und Hobbys.' },
+      cerebellum: { name: 'Kleinhirn', role: 'Koordination · Betrieb · Infrastruktur', desc: 'Hält Gleichgewicht und Feinabstimmung. Enthält Infrastrukturbetrieb, Netzwerk, Sicherheit, NAS-Speicher und Serverprüfung.' },
+      brainstem: { name: 'Hirnstamm', role: 'Grundlagen · Index · Unsortiert', desc: 'Lebenswichtige Verbindung zwischen Gehirn und Körper. Enthält Indizes, Archive, Verzeichnisse und unsortiertes Material.' },
+    },
+  },
+
+  // ------------------------------------------------------------------ Русский
+  ru: {
+    'view.title': 'Нейронный атлас мозга',
+    'top.brand': 'Нейронный атлас мозга',
+    'ribbon.open': 'Открыть Нейронный атлас мозга',
+    'cmd.open': 'Открыть Нейронный атлас мозга',
+    'cmd.rescan': 'Пересканировать хранилище и перестроить Нейронный атлас мозга',
+    'notice.rescanned': 'Нейронный атлас мозга: хранилище пересканировано',
+    'notice.fileNotFound': 'Файл заметки не найден: {path}',
+
+    'settings.title': 'Нейронный атлас мозга · Настройки',
+    'settings.language.name': 'Язык интерфейса',
+    'settings.language.desc': 'Выберите язык интерфейса плагина; изменения применяются сразу',
+    'settings.language.auto': 'Автоматически (как в Obsidian)',
+    'settings.pulseRate.name': 'Частота разрядов',
+    'settings.pulseRate.desc': 'Число новых нервных импульсов в секунду (0–40)',
+    'settings.pulseEnabled.name': 'Включить анимацию разрядов',
+    'settings.pulseEnabled.desc': 'Выключено: холст неподвижен и показывает только статическую нейрокарту',
+    'settings.showLabels.name': 'Показывать названия зон',
+    'settings.showLabels.desc': 'Подписывать функциональные зоны на 3D-холсте (Префронтальная / Теменная / Височная / Затылочная / Мозжечок / Ствол мозга / Моторная / Лимбическая)',
+    'settings.inferLinks.name': 'Синапсы коактивации по тегам',
+    'settings.inferLinks.desc': 'Автоматически связывать заметки с общим тегом (до 3 на заметку), чтобы в сеть входили и заметки без вики-ссылок',
+    'settings.linkDim.name': 'Яркость синапсов',
+    'settings.linkDim.desc': '0,2 бледно · 1 обычная · 2 ярко',
+    'settings.excludedFolders.name': 'Исключённые папки',
+    'settings.excludedFolders.desc': 'Префиксы путей для исключения, через запятую (напр. Templates, Архив)',
+    'settings.excludedFolders.placeholder': 'Templates, Архив',
+    'settings.autoOpen.name': 'Открывать при запуске',
+    'settings.autoOpen.desc': 'Открывать Нейронный атлас мозга в новой вкладке при запуске Obsidian',
+    'settings.rescan.name': 'Пересканировать хранилище',
+    'settings.rescan.desc': 'Немедленно перестроить нейрокарту мозга по последним заметкам',
+    'settings.rescan.button': 'Пересканировать',
+
+    'top.searchPlaceholder': 'Поиск заметок / тегов…',
+    'top.fit': 'Обзор',
+    'top.fitTitle': 'Сбросить 3D-вид и показать всё',
+    'top.pulse': 'Разряд',
+    'top.pulseTitle': 'Переключить анимацию разрядов',
+    'top.rescan': 'Скан',
+    'top.rescanTitle': 'Пересканировать хранилище',
+    'stage.hint': 'Перетаскивайте для вращения 3D · Shift+перетаскивание для сдвига · Колесо для масштаба · Клик для выбора · Двойной клик для открытия',
+    'search.matches': '{n} совпадений',
+    'search.noMatch': 'Нет совпадений',
+    'indexing.title': 'Индексация хранилища…',
+    'indexing.footnote': 'Ожидание обработки ссылок Obsidian',
+
+    'left.overview': 'Обзор хранилища',
+    'left.notes': 'Заметки',
+    'left.synapses': 'Синапсы',
+    'left.tags': 'Теги',
+    'left.avgDeg': 'Средние связи',
+    'left.isolated': 'Изолированные',
+    'left.coverage': 'Покрытие связями',
+    'left.footnote1': 'Покрытие вики-ссылками {coverage}% · обновлено за 7 дней: {recent7}',
+    'left.footnote2': 'Явные ссылки {real} · коактивация по тегам {inferred}',
+    'left.realtime': 'Активность нейросети',
+    'left.pulseRate': 'Частота разрядов',
+    'left.pulseRateValue': '{n}/с',
+    'left.pulseRatePaused': 'Пауза',
+    'left.activeNeurons': 'Активные нейроны',
+    'left.pulsesInTransit': 'Импульсы в пути',
+    'left.regionsActive': 'Активные зоны',
+    'left.regions': 'Функциональные зоны',
+    'left.regionsCount': '{n} ЗОН',
+    'left.topTags': 'Частые теги',
+    'left.searchTag': 'Искать этот тег',
+
+    'right.topHubs': 'Главные узлы',
+    'right.recent': 'Недавно обновлённые',
+    'right.topology': 'Топология сети',
+    'right.realLinks': 'Явные синапсы (вики-ссылки)',
+    'right.inferredLinks': 'Синапсы коактивации (общий тег)',
+    'right.internal': 'Внутренние синапсы (одна зона)',
+    'right.cross': 'Межзональные проекции',
+    'right.avgDegree': 'Синапсов на нейрон',
+    'right.maxHub': 'Макс. степень узла',
+    'right.isolatedPct': 'Доля изолированных',
+    'right.guide': 'Шпаргалка по управлению',
+    'guide.drag': 'Перетаскивание — вращение 3D-мозга и облака нейронов',
+    'guide.clickNeuron': 'Клик по нейрону — подробности и подсветка синапсов',
+    'guide.dblClick': 'Двойной клик по нейрону — открыть заметку',
+    'guide.region': 'Клик по зоне слева — профиль функции',
+    'guide.controls': 'Перетаскивание — вращение 3D; Shift+перетаскивание — сдвиг; колесо — масштаб',
+    'guide.search': 'Поиск — подсветка совпадающих заметок',
+
+    'right.back': '← Обзор',
+    'right.out': 'Исх.',
+    'right.in': 'Вх.',
+    'right.total': 'Всего',
+    'right.words': 'Слова',
+    'right.role': 'Функция · {role}',
+    'right.coSecondary': 'Совместная зона: {name}',
+    'right.lastModified': 'Изменено {time}',
+    'right.openNote': 'Открыть заметку',
+    'right.focus': 'В центр',
+    'right.outLinks': 'Исходящие синапсы',
+    'right.inLinks': 'Входящие синапсы',
+    'right.inferLinks': 'Синапсы коактивации',
+    'right.emptyOut': 'У этого нейрона пока нет исходящих синапсов',
+    'right.emptyIn': 'Пока не упоминается другими нейронами',
+    'right.emptyInfer': 'Нет связей коактивации по тегу',
+    'right.regionTopTags': 'Частые теги зоны',
+    'right.regionTopNodes': 'Представительные нейроны',
+    'right.emptyRegion': 'В этой зоне пока нет заметок',
+    'right.points': 'Заметки',
+    'right.internalSynapses': 'Внутренние синапсы',
+    'right.crossProjections': 'Межзональные проекции',
+    'right.avgLinks': 'Средние связи',
+
+    'tooltip.synapses': '{n} синапсов',
+    'tooltip.isolated': ' (изолирован)',
+    'canvas.nodes': 'УЗЛЫ',
+    'time.justNow': 'только что',
+    'time.minAgo': '{n} мин назад',
+    'time.hourAgo': '{n} ч назад',
+    'time.dayAgo': '{n} дн назад',
+
+    regions: {
+      prefrontal: { name: 'Префронтальная кора', role: 'Решения · Планирование · Контроль', desc: 'Командный центр мозга: планирование целей, принятие решений и самоуправление. Хранит обзоры, бизнес-планы, регламенты, процессы и методики.' },
+      motor: { name: 'Моторная кора', role: 'Исполнение · Автоматизация · Разработка', desc: 'Превращает планы в действия. Хранит RPA, автоматизированные процессы, скрипты, навыки агентов и интеграции LLM.' },
+      parietal: { name: 'Теменная доля', role: 'Данные · Анализ · Бизнес', desc: 'Интегрирует пространственное восприятие и данные из многих источников. Хранит BI-отчёты, аналитику, цепочки поставок, ценообразование, ERP и корпоративные системы.' },
+      temporal: { name: 'Височная доля', role: 'Язык · Обучение · Общение', desc: 'Центр языка и памяти. Хранит маркетинговые тексты, совместную работу, обучение, синхронизацию знаний и настройку промптов.' },
+      occipital: { name: 'Затылочная доля', role: 'Зрение · Дизайн · Медиа', desc: 'Зрительная кора для образов и форм. Хранит ИИ-изображения и видео, дизайн логотипов, презентации и визуальные материалы.' },
+      limbic: { name: 'Лимбическая система', role: 'Эмоции · Мотивация · Память', desc: 'Обитель эмоций и долговременной памяти (включая гиппокамп). Хранит инвестиции, путешествия, здоровье, спорт и хобби.' },
+      cerebellum: { name: 'Мозжечок', role: 'Координация · Эксплуатация · Инфраструктура', desc: 'Поддерживает баланс и точную координацию. Хранит эксплуатацию инфраструктуры, сети, безопасность, NAS и осмотр серверов.' },
+      brainstem: { name: 'Ствол мозга', role: 'База · Индекс · Без категории', desc: 'Жизненный центр, связывающий мозг и тело. Хранит индексы, архивы, каталоги и неразобранные материалы.' },
+    },
+  },
+};
+
+let _locale = 'en';
+
+function normalizeLocaleCode(raw) {
+  const s = String(raw || '').toLowerCase().replace(/_/g, '-');
+  if (!s) return 'en';
+  if (s.indexOf('zh') === 0) return 'zh';
+  if (s.indexOf('ja') === 0) return 'ja';
+  if (s.indexOf('ko') === 0) return 'ko';
+  if (s.indexOf('es') === 0) return 'es';
+  if (s.indexOf('fr') === 0) return 'fr';
+  if (s.indexOf('de') === 0) return 'de';
+  if (s.indexOf('ru') === 0) return 'ru';
+  return 'en';
+}
+
+function resolveLocale(setting) {
+  if (setting && setting !== 'auto') return normalizeLocaleCode(setting);
+  let raw = '';
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      raw = window.localStorage.getItem('language') || window.localStorage.getItem('locale') || '';
+    }
+  } catch (e) { raw = ''; }
+  if (!raw) {
+    try { raw = (typeof moment !== 'undefined' && moment.locale) ? moment.locale() : ''; } catch (e) { raw = ''; }
+  }
+  if (!raw) {
+    try { raw = (typeof navigator !== 'undefined' && navigator.language) || ''; } catch (e) { raw = ''; }
+  }
+  return normalizeLocaleCode(raw);
+}
+
+function setLocale(setting) {
+  _locale = resolveLocale(setting);
+  return _locale;
+}
+function getLocale() { return _locale; }
+
+function t(key, vars) {
+  const loc = I18N[_locale] || I18N.en;
+  let s = loc[key];
+  if (s == null) s = I18N.en[key];
+  if (s == null) s = I18N.zh[key];
+  if (s == null) return key;
+  if (vars) {
+    s = String(s).replace(/\{(\w+)\}/g, function (m, k) {
+      return vars[k] != null ? String(vars[k]) : m;
+    });
+  }
+  return s;
+}
+
+function localeLabel(code) {
+  if (!code || code === 'auto') return t('settings.language.auto');
+  return LOCALE_NAMES[code] || code;
+}
+
+function i18nRegion(id, field) {
+  const loc = I18N[_locale] || I18N.en;
+  const a = (loc.regions && loc.regions[id]) || (I18N.en.regions && I18N.en.regions[id]) || (I18N.zh.regions && I18N.zh.regions[id]) || {};
+  if (a[field] != null) return a[field];
+  const b = (I18N.zh.regions && I18N.zh.regions[id]) || {};
+  return b[field] != null ? b[field] : '';
+}
+
+// 初始按「自动」解析，插件 onload 时再按用户设置覆盖
+setLocale('auto');
 // ============================================================================
 // 20_data.js  —  从 Obsidian Vault 构建神经图谱数据
 //   · 显性突触 = Obsidian 真实解析的 wikilink（双链）
@@ -1317,7 +2429,7 @@ class BrainRenderer {
       try { ctx.letterSpacing = '1.7px'; } catch (e) { /* 旧内核忽略 */ }
       const w1 = ctx.measureText(en1).width;
       ctx.font = '600 9.5px ' + FONT_ZH;
-      const subText = rs.name + '  ·  ' + rs.count + ' NODES';
+      const subText = i18nRegion(rs.id, 'name') + '  ·  ' + rs.count + ' ' + t('canvas.nodes');
       const w2 = ctx.measureText(subText).width;
       const pw = Math.max(w1, w2) + 20;
       ctx.fillStyle = 'rgba(2,7,15,0.66)';
@@ -1698,6 +2810,10 @@ class BrainRenderer {
     if (o.linkDim != null) { this.linkDim = o.linkDim; this._staticDirty = true; }
   }
 
+  refreshLabels() {
+    this._staticDirty = true;
+  }
+
   destroy() {
     cancelAnimationFrame(this._raf);
     if (this._ro) this._ro.disconnect();
@@ -1742,7 +2858,7 @@ class BrainView extends ItemView {
   }
 
   getViewType() { return VIEW_TYPE_BRAIN; }
-  getDisplayText() { return '神经脑图谱'; }
+  getDisplayText() { return t('view.title'); }
   getIcon() { return 'brain'; }
 
   async onOpen() {
@@ -1777,25 +2893,25 @@ class BrainView extends ItemView {
         '<header class="nbg-top">' +
           '<div class="nbg-brand">' +
             '<span class="nbg-live"></span>' +
-            '<span class="nbg-brand-t">神经脑图谱</span>' +
+            '<span class="nbg-brand-t">' + esc(t('top.brand')) + '</span>' +
             '<span class="nbg-brand-e">NEURAL BRAIN ATLAS</span>' +
           '</div>' +
           '<div class="nbg-searchwrap">' +
             '<svg class="nbg-sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg>' +
-            '<input class="nbg-search" type="text" placeholder="搜索知识点 / 标签…" spellcheck="false" autocomplete="off"/>' +
+            '<input class="nbg-search" type="text" placeholder="' + esc(t('top.searchPlaceholder')) + '" spellcheck="false" autocomplete="off"/>' +
             '<span class="nbg-searchcount"></span>' +
           '</div>' +
           '<div class="nbg-btns">' +
-            '<button class="nbg-btn" data-act="fit" title="重置 3D 视角并全览">全览</button>' +
-            '<button class="nbg-btn nbg-btn-on" data-act="pulse" title="神经放电开关">放电</button>' +
-            '<button class="nbg-btn" data-act="rescan" title="重新扫描知识库">重扫</button>' +
+            '<button class="nbg-btn" data-act="fit" title="' + esc(t('top.fitTitle')) + '">' + esc(t('top.fit')) + '</button>' +
+            '<button class="nbg-btn' + (this.plugin.settings.pulseEnabled ? ' nbg-btn-on' : '') + '" data-act="pulse" title="' + esc(t('top.pulseTitle')) + '">' + esc(t('top.pulse')) + '</button>' +
+            '<button class="nbg-btn" data-act="rescan" title="' + esc(t('top.rescanTitle')) + '">' + esc(t('top.rescan')) + '</button>' +
           '</div>' +
         '</header>' +
         '<div class="nbg-body">' +
           '<aside class="nbg-side nbg-left"></aside>' +
           '<div class="nbg-stage">' +
             '<div class="nbg-tip" hidden></div>' +
-            '<div class="nbg-hint">拖拽旋转 3D 视角 · Shift+拖拽平移 · 滚轮缩放 · 单击选中 · 双击打开</div>' +
+            '<div class="nbg-hint">' + esc(t('stage.hint')) + '</div>' +
             '<div class="nbg-vault">' + esc(vaultName) + '</div>' +
           '</div>' +
           '<aside class="nbg-side nbg-right"></aside>' +
@@ -1823,7 +2939,7 @@ class BrainView extends ItemView {
         btn.classList.toggle('nbg-btn-on', this.plugin.settings.pulseEnabled);
       } else if (act === 'rescan') {
         this.rebuild(true);
-        new Notice('神经脑图谱：已重新扫描知识库');
+        new Notice(t('notice.rescanned'));
       }
     });
 
@@ -1832,10 +2948,14 @@ class BrainView extends ItemView {
       window.clearTimeout(this._searchT);
       this._searchT = window.setTimeout(() => {
         const q = this._searchEl.value;
-        const countEl = this.contentEl.querySelector('.nbg-searchcount');
-        if (!q.trim()) { this._searchHits = []; countEl.textContent = ''; if (this.renderer) this.renderer.setSearch(''); return; }
+        if (!q.trim()) {
+          this._searchHits = [];
+          this._updateSearchCount();
+          if (this.renderer) this.renderer.setSearch('');
+          return;
+        }
         this._searchHits = this.renderer ? this.renderer.setSearch(q) : [];
-        countEl.textContent = this._searchHits.length ? this._searchHits.length + ' 个匹配' : '无匹配';
+        this._updateSearchCount();
       }, 140);
     });
     this._searchEl.addEventListener('keydown', (e) => {
@@ -1844,7 +2964,7 @@ class BrainView extends ItemView {
       } else if (e.key === 'Escape') {
         this._searchEl.value = '';
         this._searchHits = [];
-        this.contentEl.querySelector('.nbg-searchcount').textContent = '';
+        this._updateSearchCount();
         if (this.renderer) this.renderer.setSearch('');
         this._searchEl.blur();
       }
@@ -1877,6 +2997,48 @@ class BrainView extends ItemView {
         if (!isNaN(id)) this.selectNode(id, true);
       }
     });
+  }
+
+  _updateSearchCount() {
+    const countEl = this.contentEl.querySelector('.nbg-searchcount');
+    if (!countEl) return;
+    const q = this._searchEl ? this._searchEl.value.trim() : '';
+    if (!q) { countEl.textContent = ''; return; }
+    const hits = this._searchHits || [];
+    countEl.textContent = hits.length ? t('search.matches', { n: hits.length }) : t('search.noMatch');
+  }
+
+  // 仅更新骨架上的静态文案（不重建 DOM，避免画布/事件丢失）
+  _applyShellLocale() {
+    const brand = this.contentEl.querySelector('.nbg-brand-t');
+    if (brand) brand.textContent = t('top.brand');
+    if (this._searchEl) this._searchEl.setAttribute('placeholder', t('top.searchPlaceholder'));
+    const top = this.contentEl.querySelector('.nbg-top');
+    if (top) {
+      const fit = top.querySelector('[data-act="fit"]');
+      if (fit) { fit.textContent = t('top.fit'); fit.title = t('top.fitTitle'); }
+      const pulse = top.querySelector('[data-act="pulse"]');
+      if (pulse) { pulse.textContent = t('top.pulse'); pulse.title = t('top.pulseTitle'); }
+      const rescan = top.querySelector('[data-act="rescan"]');
+      if (rescan) { rescan.textContent = t('top.rescan'); rescan.title = t('top.rescanTitle'); }
+    }
+    const hint = this.contentEl.querySelector('.nbg-hint');
+    if (hint) hint.textContent = t('stage.hint');
+    this._updateSearchCount();
+  }
+
+  // 语言切换后刷新本视图的全部文案与画布标签
+  refreshLocale() {
+    if (!this._leftEl) return;
+    this._applyShellLocale();
+    if (this._tipEl) this._tipEl.hidden = true;
+    if (this.data && !this.data.notReady) {
+      this._renderLeft();
+      this._renderRight();
+      if (this.renderer && this.renderer.refreshLabels) this.renderer.refreshLabels();
+    } else {
+      this.rebuild(true);
+    }
   }
 
   _mountRenderer() {
@@ -1930,7 +3092,7 @@ class BrainView extends ItemView {
     const d = buildBrainData(this.app, this.plugin.settings);
     if (!d || d.notReady) {
       if (!this._leftEl) return;
-      this._leftEl.innerHTML = '<div class="nbg-card"><div class="nbg-ct"><span>正在索引知识库…</span></div><div class="nbg-footnote">等待 Obsidian 解析链接关系</div></div>';
+      this._leftEl.innerHTML = '<div class="nbg-card"><div class="nbg-ct"><span>' + esc(t('indexing.title')) + '</span></div><div class="nbg-footnote">' + esc(t('indexing.footnote')) + '</div></div>';
       return;
     }
     layoutBrain(d);
@@ -1966,35 +3128,38 @@ class BrainView extends ItemView {
     let h = '';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>知识库总览</span><em>' + esc((this.app.vault.getName && this.app.vault.getName()) || 'VAULT') + '</em></div>' +
+      '<div class="nbg-ct"><span>' + esc(t('left.overview')) + '</span><em>' + esc((this.app.vault.getName && this.app.vault.getName()) || 'VAULT') + '</em></div>' +
       '<div class="nbg-kpi-grid">' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.totalNotes) + '</b><span>知识点</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.totalLinks) + '</b><span>突触连接</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.uniqueTags) + '</b><span>知识标签</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.avgDeg) + '</b><span>平均连接</span></div>' +
-        '<div class="nbg-kpi"><b>' + fmtNum(st.isolated) + '</b><span>孤立神经元</span></div>' +
-        '<div class="nbg-kpi"><b>' + cov + '%</b><span>连接覆盖率</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.totalNotes) + '</b><span>' + esc(t('left.notes')) + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.totalLinks) + '</b><span>' + esc(t('left.synapses')) + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.uniqueTags) + '</b><span>' + esc(t('left.tags')) + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.avgDeg) + '</b><span>' + esc(t('left.avgDeg')) + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + fmtNum(st.isolated) + '</b><span>' + esc(t('left.isolated')) + '</span></div>' +
+        '<div class="nbg-kpi"><b>' + cov + '%</b><span>' + esc(t('left.coverage')) + '</span></div>' +
       '</div>' +
       '<div class="nbg-bar"><i style="width:' + cov + '%"></i></div>' +
-      '<div class="nbg-footnote">双链覆盖率 ' + Math.round(st.coverageReal * 100) + '% · 近 7 天更新 ' + st.recent7 + ' 篇<br>显性双链 ' + fmtNum(st.realLinks) + ' · 同标共激活 ' + fmtNum(st.inferredLinks) + '</div>' +
+      '<div class="nbg-footnote">' +
+        esc(t('left.footnote1', { coverage: Math.round(st.coverageReal * 100), recent7: st.recent7 })) + '<br>' +
+        esc(t('left.footnote2', { real: fmtNum(st.realLinks), inferred: fmtNum(st.inferredLinks) })) +
+      '</div>' +
     '</section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>实时神经活动</span><span class="nbg-live-tag">LIVE</span></div>' +
-      '<div class="nbg-mrow"><span>放电脉冲</span><b class="nbg-rt-rate">—</b></div>' +
-      '<div class="nbg-mrow"><span>活跃神经元</span><b class="nbg-rt-active">0</b></div>' +
-      '<div class="nbg-mrow"><span>传导中冲动</span><b class="nbg-rt-pulse">0</b></div>' +
-      '<div class="nbg-mrow"><span>脑区激活</span><b>' + st.regionsUsed + ' / ' + REGIONS.length + '</b></div>' +
+      '<div class="nbg-ct"><span>' + esc(t('left.realtime')) + '</span><span class="nbg-live-tag">LIVE</span></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('left.pulseRate')) + '</span><b class="nbg-rt-rate">—</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('left.activeNeurons')) + '</span><b class="nbg-rt-active">0</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('left.pulsesInTransit')) + '</span><b class="nbg-rt-pulse">0</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('left.regionsActive')) + '</span><b>' + st.regionsUsed + ' / ' + REGIONS.length + '</b></div>' +
     '</section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>脑区功能区</span><em>' + REGIONS.length + ' REGIONS</em></div>' +
+      '<div class="nbg-ct"><span>' + esc(t('left.regions')) + '</span><em>' + esc(t('left.regionsCount', { n: REGIONS.length })) + '</em></div>' +
       '<div class="nbg-regions">';
     for (const rs of d.regionStats) {
       const pct = Math.round(rs.count / maxCount * 100);
-      h += '<button class="nbg-regionrow' + (this.selectedRegion === rs.id ? ' is-active' : '') + '" data-region="' + rs.id + '" title="' + esc(rs.role) + '">' +
+      h += '<button class="nbg-regionrow' + (this.selectedRegion === rs.id ? ' is-active' : '') + '" data-region="' + rs.id + '" title="' + esc(i18nRegion(rs.id, 'role')) + '">' +
         '<i class="nbg-rdot" style="background:' + rs.color + ';box-shadow:0 0 7px ' + rs.color + '"></i>' +
-        '<span class="nbg-rname">' + esc(rs.name) + '</span>' +
+        '<span class="nbg-rname">' + esc(i18nRegion(rs.id, 'name')) + '</span>' +
         '<span class="nbg-ren">' + esc(rs.en) + '</span>' +
         '<span class="nbg-rcount">' + rs.count + '</span>' +
         '<span class="nbg-rbar"><i style="width:' + pct + '%;background:' + rs.color + '"></i></span>' +
@@ -2004,10 +3169,10 @@ class BrainView extends ItemView {
 
     if (d.topTags && d.topTags.length) {
       h += '<section class="nbg-card">' +
-        '<div class="nbg-ct"><span>高频知识标签</span><em>TOP TAGS</em></div>' +
+        '<div class="nbg-ct"><span>' + esc(t('left.topTags')) + '</span><em>TOP TAGS</em></div>' +
         '<div class="nbg-chips">';
       for (const pair of d.topTags.slice(0, 12)) {
-        h += '<button class="nbg-chip" data-tag="' + esc(pair[0]) + '" title="搜索该标签">' + esc(pair[0]) + '<em>' + pair[1] + '</em></button>';
+        h += '<button class="nbg-chip" data-tag="' + esc(pair[0]) + '" title="' + esc(t('left.searchTag')) + '">' + esc(pair[0]) + '<em>' + pair[1] + '</em></button>';
       }
       h += '</div></section>';
     }
@@ -2018,9 +3183,9 @@ class BrainView extends ItemView {
     const self = this;
     this._leftEl.querySelectorAll('.nbg-chip').forEach(function (el) {
       el.addEventListener('click', function () {
-        const t = el.getAttribute('data-tag') || '';
+        const tag = el.getAttribute('data-tag') || '';
         if (self._searchEl) {
-          self._searchEl.value = t;
+          self._searchEl.value = tag;
           self._searchEl.dispatchEvent(new Event('input'));
         }
       });
@@ -2040,7 +3205,11 @@ class BrainView extends ItemView {
     const rateEl = this._leftEl.querySelector('.nbg-rt-rate');
     const actEl = this._leftEl.querySelector('.nbg-rt-active');
     const pulEl = this._leftEl.querySelector('.nbg-rt-pulse');
-    if (rateEl) rateEl.textContent = this.plugin.settings.pulseEnabled ? this.plugin.settings.pulseRate + ' 次/秒' : '已暂停';
+    if (rateEl) {
+      rateEl.textContent = this.plugin.settings.pulseEnabled
+        ? t('left.pulseRateValue', { n: this.plugin.settings.pulseRate })
+        : t('left.pulseRatePaused');
+    }
     if (actEl) actEl.textContent = String(this.renderer.flash.size);
     if (pulEl) pulEl.textContent = String(this.renderer.pulses.length);
   }
@@ -2065,7 +3234,8 @@ class BrainView extends ItemView {
 
   _renderNodeDetail(node) {
     const d = this.data;
-    const rs = REGION_MAP[node.region];
+    const rid = node.region;
+    const rs = REGION_MAP[rid];
     const outLinks = [], inLinks = [];
     for (const li of node.adj) {
       const L = d.links[li];
@@ -2088,72 +3258,73 @@ class BrainView extends ItemView {
 
     let h = '';
     h += '<div class="nbg-dhead">' +
-      '<button class="nbg-linkbtn" data-act="back">← 全览</button>' +
-      '<span class="nbg-badge" style="--c:' + rs.color + '"><i style="background:' + rs.color + '"></i>' + esc(rs.name) + ' · ' + esc(rs.en) + '</span>' +
+      '<button class="nbg-linkbtn" data-act="back">' + esc(t('right.back')) + '</button>' +
+      '<span class="nbg-badge" style="--c:' + rs.color + '"><i style="background:' + rs.color + '"></i>' + esc(i18nRegion(rid, 'name')) + ' · ' + esc(rs.en) + '</span>' +
     '</div>';
     h += '<h2 class="nbg-dtitle">' + esc(node.title) + '</h2>';
     h += '<div class="nbg-dpath" title="' + esc(node.path) + '">' + esc(node.path) + '</div>';
     h += '<div class="nbg-dm">' +
-      '<div><b>' + node.inD + '</b><span>入链</span></div>' +
-      '<div><b>' + node.outD + '</b><span>出链</span></div>' +
-      '<div><b>' + node.deg + '</b><span>总突触</span></div>' +
-      '<div><b data-words>' + (cachedWords == null ? '…' : fmtNum(cachedWords)) + '</b><span>字数</span></div>' +
+      '<div><b>' + node.inD + '</b><span>' + esc(t('right.in')) + '</span></div>' +
+      '<div><b>' + node.outD + '</b><span>' + esc(t('right.out')) + '</span></div>' +
+      '<div><b>' + node.deg + '</b><span>' + esc(t('right.total')) + '</span></div>' +
+      '<div><b data-words>' + (cachedWords == null ? '…' : fmtNum(cachedWords)) + '</b><span>' + esc(t('right.words')) + '</span></div>' +
     '</div>';
-    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">功能定位 · ' + esc(rs.role) + '</div>';
+    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">' + esc(t('right.role', { role: i18nRegion(rid, 'role') })) + '</div>';
+    const lastModified = t('right.lastModified', { time: timeAgo(node.mtime) });
     if (node.secondary && REGION_MAP[node.secondary]) {
       const s2 = REGION_MAP[node.secondary];
-      h += '<div class="nbg-dmeta">协同脑区：<span style="color:' + s2.color + '">' + esc(s2.name) + '</span> · 最后修改 ' + timeAgo(node.mtime) + '</div>';
+      h += '<div class="nbg-dmeta">' + esc(t('right.coSecondary', { name: i18nRegion(node.secondary, 'name') })) + ' · ' + esc(lastModified) + '</div>';
     } else {
-      h += '<div class="nbg-dmeta">最后修改 ' + timeAgo(node.mtime) + '</div>';
+      h += '<div class="nbg-dmeta">' + esc(lastModified) + '</div>';
     }
     if (dispTags.length) {
       h += '<div class="nbg-chips nbg-chips2">';
-      for (const t of dispTags.slice(0, 14)) h += '<span class="nbg-tag">#' + esc(t) + '</span>';
+      for (const tag of dispTags.slice(0, 14)) h += '<span class="nbg-tag">#' + esc(tag) + '</span>';
       h += '</div>';
     }
     h += '<div class="nbg-actions2">' +
-      '<button class="nbg-btn nbg-btn-primary" data-act="open">打开笔记</button>' +
-      '<button class="nbg-btn" data-act="focus">居中聚焦</button>' +
+      '<button class="nbg-btn nbg-btn-primary" data-act="open">' + esc(t('right.openNote')) + '</button>' +
+      '<button class="nbg-btn" data-act="focus">' + esc(t('right.focus')) + '</button>' +
     '</div>';
 
-    h += '<div class="nbg-ct nbg-ct2"><span>传出突触</span><em>' + outLinks.length + '</em></div>';
-    h += '<div class="nbg-connlist">' + (outLinks.length ? outLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">该神经元尚未向外传导</div>') + '</div>';
-    h += '<div class="nbg-ct nbg-ct2"><span>传入突触</span><em>' + inLinks.length + '</em></div>';
-    h += '<div class="nbg-connlist">' + (inLinks.length ? inLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">尚未被其他神经元引用</div>') + '</div>';
-    h += '<div class="nbg-ct nbg-ct2"><span>共激活突触</span><em>' + inferLinks.length + '</em></div>';
-    h += '<div class="nbg-connlist">' + (inferLinks.length ? inferLinks.slice(0, 24).map(c => this._connItem(c.n, 0, '#' + c.tag)).join('') : '<div class="nbg-empty">无同标签共激活连接</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + esc(t('right.outLinks')) + '</span><em>' + outLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (outLinks.length ? outLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">' + esc(t('right.emptyOut')) + '</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + esc(t('right.inLinks')) + '</span><em>' + inLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (inLinks.length ? inLinks.slice(0, 60).map(c => this._connItem(c.n, c.w)).join('') : '<div class="nbg-empty">' + esc(t('right.emptyIn')) + '</div>') + '</div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + esc(t('right.inferLinks')) + '</span><em>' + inferLinks.length + '</em></div>';
+    h += '<div class="nbg-connlist">' + (inferLinks.length ? inferLinks.slice(0, 24).map(c => this._connItem(c.n, 0, '#' + c.tag)).join('') : '<div class="nbg-empty">' + esc(t('right.emptyInfer')) + '</div>') + '</div>';
 
     this._rightEl.innerHTML = h;
     this._flashWordCount(node);
   }
 
   _renderRegionDetail(rs) {
-    const d = this.data;
+    const rid = rs.id;
     let h = '';
     h += '<div class="nbg-dhead">' +
-      '<button class="nbg-linkbtn" data-act="back">← 全览</button>' +
+      '<button class="nbg-linkbtn" data-act="back">' + esc(t('right.back')) + '</button>' +
       '<span class="nbg-badge" style="--c:' + rs.color + '"><i style="background:' + rs.color + '"></i>' + esc(rs.en) + '</span>' +
     '</div>';
-    h += '<h2 class="nbg-dtitle" style="color:' + rs.color + '">' + esc(rs.name) + '</h2>';
-    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">' + esc(rs.role) + '</div>';
-    h += '<div class="nbg-rdesc">' + esc(rs.desc) + '</div>';
+    h += '<h2 class="nbg-dtitle" style="color:' + rs.color + '">' + esc(i18nRegion(rid, 'name')) + '</h2>';
+    h += '<div class="nbg-drole" style="border-color:' + rgba(rs.color, 0.35) + ';color:' + rs.color + '">' + esc(i18nRegion(rid, 'role')) + '</div>';
+    h += '<div class="nbg-rdesc">' + esc(i18nRegion(rid, 'desc')) + '</div>';
     h += '<div class="nbg-dm">' +
-      '<div><b>' + rs.count + '</b><span>知识点</span></div>' +
-      '<div><b>' + fmtNum(rs.internal) + '</b><span>内部突触</span></div>' +
-      '<div><b>' + fmtNum(rs.external) + '</b><span>跨区投射</span></div>' +
-      '<div><b>' + rs.avgDeg + '</b><span>平均连接</span></div>' +
+      '<div><b>' + rs.count + '</b><span>' + esc(t('right.points')) + '</span></div>' +
+      '<div><b>' + fmtNum(rs.internal) + '</b><span>' + esc(t('right.internalSynapses')) + '</span></div>' +
+      '<div><b>' + fmtNum(rs.external) + '</b><span>' + esc(t('right.crossProjections')) + '</span></div>' +
+      '<div><b>' + rs.avgDeg + '</b><span>' + esc(t('right.avgLinks')) + '</span></div>' +
     '</div>';
     if (rs.topTags.length) {
-      h += '<div class="nbg-ct nbg-ct2"><span>区域高频标签</span><em>TOP TAGS</em></div><div class="nbg-chips nbg-chips2">';
+      h += '<div class="nbg-ct nbg-ct2"><span>' + esc(t('right.regionTopTags')) + '</span><em>TOP TAGS</em></div><div class="nbg-chips nbg-chips2">';
       for (const pair of rs.topTags) h += '<span class="nbg-tag" style="border-color:' + rgba(rs.color, 0.35) + '">#' + esc(pair[0]) + '<em>' + pair[1] + '</em></span>';
       h += '</div>';
     }
-    h += '<div class="nbg-ct nbg-ct2"><span>区域代表神经元</span><em>TOP NODES</em></div>';
+    h += '<div class="nbg-ct nbg-ct2"><span>' + esc(t('right.regionTopNodes')) + '</span><em>TOP NODES</em></div>';
     h += '<div class="nbg-connlist nbg-connlist-tall">';
     for (const n of rs.topNodes) {
       h += '<button class="nbg-conn" data-node="' + n.id + '"><i style="background:' + rs.color + '"></i><span class="nbg-conname">' + esc(n.title) + '</span><em>' + n.deg + '</em></button>';
     }
-    if (!rs.topNodes.length) h += '<div class="nbg-empty">该区域暂无知识点</div>';
+    if (!rs.topNodes.length) h += '<div class="nbg-empty">' + esc(t('right.emptyRegion')) + '</div>';
     h += '</div>';
     this._rightEl.innerHTML = h;
   }
@@ -2162,7 +3333,7 @@ class BrainView extends ItemView {
     const d = this.data, st = d.stats;
     let h = '';
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>核心枢纽</span><em>TOP HUBS</em></div>' +
+      '<div class="nbg-ct"><span>' + esc(t('right.topHubs')) + '</span><em>TOP HUBS</em></div>' +
       '<div class="nbg-hubs">';
     d.hubs.slice(0, 8).forEach(function (n, i) {
       h += '<button class="nbg-item" data-node="' + n.id + '">' +
@@ -2175,36 +3346,36 @@ class BrainView extends ItemView {
     h += '</div></section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>最近进化</span><em>RECENT</em></div>' +
+      '<div class="nbg-ct"><span>' + esc(t('right.recent')) + '</span><em>RECENT</em></div>' +
       '<div class="nbg-hubs">';
     d.recent.slice(0, 8).forEach(function (n) {
       h += '<button class="nbg-item" data-node="' + n.id + '">' +
         '<i class="nbg-dot" style="background:' + n.color + ';box-shadow:0 0 8px ' + n.color + '"></i>' +
         '<span class="nbg-itemname">' + esc(n.title) + '</span>' +
-        '<span class="nbg-itemtime">' + timeAgo(n.mtime) + '</span>' +
+        '<span class="nbg-itemtime">' + esc(timeAgo(n.mtime)) + '</span>' +
       '</button>';
     });
     h += '</div></section>';
 
     h += '<section class="nbg-card">' +
-      '<div class="nbg-ct"><span>网络拓扑</span><em>TOPOLOGY</em></div>' +
-      '<div class="nbg-mrow"><span>显性突触（wikilink）</span><b>' + fmtNum(st.realLinks) + '</b></div>' +
-      '<div class="nbg-mrow"><span>共激活突触（同标签）</span><b>' + fmtNum(st.inferredLinks) + '</b></div>' +
-      '<div class="nbg-mrow"><span>脑内突触（同区）</span><b>' + fmtNum(st.internal) + '</b></div>' +
-      '<div class="nbg-mrow"><span>跨区神经投射</span><b>' + fmtNum(st.cross) + '</b></div>' +
-      '<div class="nbg-mrow"><span>突触 / 神经元</span><b>' + st.avgDeg + '</b></div>' +
-      '<div class="nbg-mrow"><span>最大枢纽连接度</span><b>' + (d.hubs[0] ? d.hubs[0].deg : 0) + '</b></div>' +
-      '<div class="nbg-mrow"><span>孤立神经元占比</span><b>' + (st.totalNotes ? Math.round(st.isolated / st.totalNotes * 100) : 0) + '%</b></div>' +
+      '<div class="nbg-ct"><span>' + esc(t('right.topology')) + '</span><em>TOPOLOGY</em></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('right.realLinks')) + '</span><b>' + fmtNum(st.realLinks) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('right.inferredLinks')) + '</span><b>' + fmtNum(st.inferredLinks) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('right.internal')) + '</span><b>' + fmtNum(st.internal) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('right.cross')) + '</span><b>' + fmtNum(st.cross) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('right.avgDegree')) + '</span><b>' + st.avgDeg + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('right.maxHub')) + '</span><b>' + (d.hubs[0] ? d.hubs[0].deg : 0) + '</b></div>' +
+      '<div class="nbg-mrow"><span>' + esc(t('right.isolatedPct')) + '</span><b>' + (st.totalNotes ? Math.round(st.isolated / st.totalNotes * 100) : 0) + '%</b></div>' +
     '</section>';
 
     h += '<section class="nbg-card nbg-guide">' +
-      '<div class="nbg-ct"><span>操作指南</span><em>GUIDE</em></div>' +
-      '<div class="nbg-guide-row"><kbd>拖拽</kbd> —— 旋转 3D 大脑与神经元云</div>' +
-      '<div class="nbg-guide-row"><kbd>单击</kbd> 神经元 —— 查看详情、高亮它的突触</div>' +
-      '<div class="nbg-guide-row"><kbd>双击</kbd> 神经元 —— 直接打开对应笔记</div>' +
-      '<div class="nbg-guide-row"><kbd>单击</kbd> 左侧脑区 —— 查看该功能区画像</div>' +
-      '<div class="nbg-guide-row"><kbd>拖拽</kbd> —— 旋转 3D 视角；<kbd>Shift+拖拽</kbd> 平移；<kbd>滚轮</kbd> 缩放</div>' +
-      '<div class="nbg-guide-row"><kbd>搜索</kbd> —— 高亮匹配的知识点</div>' +
+      '<div class="nbg-ct"><span>' + esc(t('right.guide')) + '</span><em>GUIDE</em></div>' +
+      '<div class="nbg-guide-row">' + esc(t('guide.drag')) + '</div>' +
+      '<div class="nbg-guide-row">' + esc(t('guide.clickNeuron')) + '</div>' +
+      '<div class="nbg-guide-row">' + esc(t('guide.dblClick')) + '</div>' +
+      '<div class="nbg-guide-row">' + esc(t('guide.region')) + '</div>' +
+      '<div class="nbg-guide-row">' + esc(t('guide.controls')) + '</div>' +
+      '<div class="nbg-guide-row">' + esc(t('guide.search')) + '</div>' +
     '</section>';
 
     this._rightEl.innerHTML = h;
@@ -2252,7 +3423,7 @@ class BrainView extends ItemView {
 
   openNodeFile(node) {
     const f = this.app.vault.getAbstractFileByPath(node.path);
-    if (!f) { new Notice('未找到笔记文件：' + node.path); return; }
+    if (!f) { new Notice(t('notice.fileNotFound', { path: node.path })); return; }
     const leaf = this.app.workspace.getLeaf(false);
     if (leaf && leaf.openFile) leaf.openFile(f, { active: true });
   }
@@ -2282,7 +3453,7 @@ class BrainView extends ItemView {
     this._tipEl.hidden = false;
     this._tipEl.innerHTML =
       '<div class="nbg-tip-title">' + esc(node.title) + '</div>' +
-      '<div class="nbg-tip-meta"><i style="background:' + rs.color + '"></i>' + esc(rs.name) + ' · ' + node.deg + ' 个突触' + (node.deg === 0 ? '（孤立）' : '') + '</div>';
+      '<div class="nbg-tip-meta"><i style="background:' + rs.color + '"></i>' + esc(i18nRegion(node.region, 'name')) + ' · ' + esc(t('tooltip.synapses', { n: node.deg })) + (node.deg === 0 ? esc(t('tooltip.isolated')) : '') + '</div>';
     this._moveTip(e);
   }
 
@@ -2296,7 +3467,7 @@ class BrainView extends ItemView {
   }
 }
 // ============================================================================
-// 60_plugin.js  —  插件入口 + 设置面板
+// 60_plugin.js  —  插件入口 + 设置面板（含界面语言选择）
 // ============================================================================
 
 class BrainSettingTab extends PluginSettingTab {
@@ -2308,11 +3479,29 @@ class BrainSettingTab extends PluginSettingTab {
   display() {
     const c = this.containerEl;
     c.empty();
-    c.createEl('h2', { text: '神经脑图谱 · 设置' });
+    c.createEl('h2', { text: t('settings.title') });
+
+    // ---------------- 界面语言 ----------------
+    new Setting(c)
+      .setName(t('settings.language.name'))
+      .setDesc(t('settings.language.desc'))
+      .addDropdown((d) => {
+        d.addOption('auto', localeLabel('auto'));
+        for (const code of SUPPORTED_LOCALES) {
+          d.addOption(code, LOCALE_NAMES[code] || code);
+        }
+        d.setValue(this.plugin.settings.language || 'auto');
+        d.onChange(async (v) => {
+          this.plugin.settings.language = v;
+          await this.plugin.saveSettings();
+          this.plugin.applyLanguage();
+          window.setTimeout(() => this.display(), 0);
+        });
+      });
 
     new Setting(c)
-      .setName('神经放电速度')
-      .setDesc('每秒新生成的神经冲动数量（0 - 40）')
+      .setName(t('settings.pulseRate.name'))
+      .setDesc(t('settings.pulseRate.desc'))
       .addSlider((s) => s
         .setLimits(0, 40, 1)
         .setValue(this.plugin.settings.pulseRate)
@@ -2324,9 +3513,9 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('启用神经放电')
-      .setDesc('关闭后画布静止，仅显示静态神经图谱')
-      .addToggle((t) => t
+      .setName(t('settings.pulseEnabled.name'))
+      .setDesc(t('settings.pulseEnabled.desc'))
+      .addToggle((tg) => tg
         .setValue(!!this.plugin.settings.pulseEnabled)
         .onChange((v) => {
           this.plugin.settings.pulseEnabled = v;
@@ -2335,9 +3524,9 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('显示脑区名称')
-      .setDesc('在 3D 画布上标注各功能脑区（前额叶 / 顶叶 / 颞叶 / 枕叶 / 小脑 / 脑干 / 运动皮层 / 边缘系统）')
-      .addToggle((t) => t
+      .setName(t('settings.showLabels.name'))
+      .setDesc(t('settings.showLabels.desc'))
+      .addToggle((tg) => tg
         .setValue(!!this.plugin.settings.showLabels)
         .onChange((v) => {
           this.plugin.settings.showLabels = v;
@@ -2346,9 +3535,9 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('同标签共激活突触')
-      .setDesc('为同一标签下的知识点自动建立弱连接（每个知识点最多 3 条），让没有被 wikilink 连接的知识点也融入神经网络')
-      .addToggle((t) => t
+      .setName(t('settings.inferLinks.name'))
+      .setDesc(t('settings.inferLinks.desc'))
+      .addToggle((tg) => tg
         .setValue(this.plugin.settings.inferLinks !== false)
         .onChange((v) => {
           this.plugin.settings.inferLinks = v;
@@ -2357,8 +3546,8 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('突触连线亮度')
-      .setDesc('0.2 很淡 · 1 标准 · 2 明亮')
+      .setName(t('settings.linkDim.name'))
+      .setDesc(t('settings.linkDim.desc'))
       .addSlider((s) => s
         .setLimits(0.2, 2, 0.1)
         .setValue(this.plugin.settings.linkDim)
@@ -2370,10 +3559,10 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('排除文件夹')
-      .setDesc('不参与图谱的文件夹路径前缀，多个用英文逗号分隔（如：Templates, 归档）')
-      .addText((t) => t
-        .setPlaceholder('Templates, 归档')
+      .setName(t('settings.excludedFolders.name'))
+      .setDesc(t('settings.excludedFolders.desc'))
+      .addText((txt) => txt
+        .setPlaceholder(t('settings.excludedFolders.placeholder'))
         .setValue(this.plugin.settings.excludedFolders || '')
         .onChange((v) => {
           this.plugin.settings.excludedFolders = v;
@@ -2381,9 +3570,9 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('启动时自动打开')
-      .setDesc('打开 Obsidian 后自动在新标签页呈现神经脑图谱')
-      .addToggle((t) => t
+      .setName(t('settings.autoOpen.name'))
+      .setDesc(t('settings.autoOpen.desc'))
+      .addToggle((tg) => tg
         .setValue(!!this.plugin.settings.autoOpen)
         .onChange((v) => {
           this.plugin.settings.autoOpen = v;
@@ -2391,13 +3580,13 @@ class BrainSettingTab extends PluginSettingTab {
         }));
 
     new Setting(c)
-      .setName('重新扫描知识库')
-      .setDesc('立即按最新笔记重建大脑神经图谱')
+      .setName(t('settings.rescan.name'))
+      .setDesc(t('settings.rescan.desc'))
       .addButton((b) => b
-        .setButtonText('重新扫描')
+        .setButtonText(t('settings.rescan.button'))
         .onClick(() => {
           this.plugin.rebuildOpenViews();
-          new Notice('神经脑图谱：已重新扫描知识库');
+          new Notice(t('notice.rescanned'));
         }));
   }
 }
@@ -2405,25 +3594,15 @@ class BrainSettingTab extends PluginSettingTab {
 class NeuralBrainPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
+    setLocale(this.settings.language || 'auto');
     this._register(); // 供视图调用
+    this._commandIds = [];
 
     this.registerView(VIEW_TYPE_BRAIN, (leaf) => new BrainView(leaf, this));
 
-    this.addRibbonIcon('brain', '打开神经脑图谱', () => this.activateView());
+    this._ribbonEl = this.addRibbonIcon('brain', t('ribbon.open'), () => this.activateView());
+    this._registerCommands();
 
-    this.addCommand({
-      id: 'open-neural-brain-graph',
-      name: '打开神经脑图谱',
-      callback: () => this.activateView(),
-    });
-    this.addCommand({
-      id: 'rescan-neural-brain-graph',
-      name: '重新扫描并重建神经脑图谱',
-      callback: () => {
-        this.rebuildOpenViews();
-        new Notice('神经脑图谱：已重新扫描知识库');
-      },
-    });
     this.addSettingTab(new BrainSettingTab(this.app, this));
 
     this.app.workspace.onLayoutReady(() => {
@@ -2435,6 +3614,50 @@ class NeuralBrainPlugin extends Plugin {
   }
 
   _register() {}
+
+  _registerCommands() {
+    if (this._commandIds && this._commandIds.length) {
+      for (const id of this._commandIds) {
+        try {
+          if (typeof this.removeCommand === 'function') this.removeCommand(id);
+          else if (this.app && this.app.commands && this.app.commands.removeCommand) this.app.commands.removeCommand(id);
+        } catch (e) { /* ignore */ }
+      }
+    }
+    const ids = [];
+    const openId = 'open-neural-brain-graph';
+    const rescanId = 'rescan-neural-brain-graph';
+    this.addCommand({
+      id: openId,
+      name: t('cmd.open'),
+      callback: () => this.activateView(),
+    });
+    this.addCommand({
+      id: rescanId,
+      name: t('cmd.rescan'),
+      callback: () => {
+        this.rebuildOpenViews();
+        new Notice(t('notice.rescanned'));
+      },
+    });
+    ids.push(openId, rescanId);
+    this._commandIds = ids;
+  }
+
+  // 语言切换后：刷新命令名、丝带图标提示与所有已打开的视图
+  applyLanguage() {
+    setLocale(this.settings.language || 'auto');
+    this._registerCommands();
+    if (this._ribbonEl && this._ribbonEl.setAttribute) {
+      try {
+        this._ribbonEl.setAttribute('aria-label', t('ribbon.open'));
+        this._ribbonEl.setAttribute('data-tooltip-position', 'right');
+      } catch (e) { /* ignore */ }
+    }
+    for (const v of this.getBrainViews()) {
+      if (typeof v.refreshLocale === 'function') v.refreshLocale();
+    }
+  }
 
   onunload() {
     // Obsidian 会自动回收 registerView 注册的视图

@@ -772,7 +772,7 @@ class BrainRenderer {
       try { ctx.letterSpacing = '1.7px'; } catch (e) { /* 旧内核忽略 */ }
       const w1 = ctx.measureText(en1).width;
       ctx.font = '600 9.5px ' + FONT_ZH;
-      const subText = rs.name + '  ·  ' + rs.count + ' NODES';
+      const subText = i18nRegion(rs.id, 'name') + '  ·  ' + rs.count + ' ' + t('canvas.nodes');
       const w2 = ctx.measureText(subText).width;
       const pw = Math.max(w1, w2) + 20;
       ctx.fillStyle = 'rgba(2,7,15,0.66)';
@@ -1151,6 +1151,10 @@ class BrainRenderer {
     if (o.pulseEnabled != null) this.pulseEnabled = !!o.pulseEnabled;
     if (o.showLabels != null) { this.showLabels = !!o.showLabels; this._staticDirty = true; }
     if (o.linkDim != null) { this.linkDim = o.linkDim; this._staticDirty = true; }
+  }
+
+  refreshLabels() {
+    this._staticDirty = true;
   }
 
   destroy() {

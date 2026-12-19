@@ -40,10 +40,10 @@ function fmtNum(n) {
 function timeAgo(ts) {
   if (!ts) return '—';
   const d = Date.now() - ts;
-  if (d < 60000) return '刚刚';
-  if (d < 3600000) return Math.floor(d / 60000) + ' 分钟前';
-  if (d < 86400000) return Math.floor(d / 3600000) + ' 小时前';
-  if (d < 86400000 * 30) return Math.floor(d / 86400000) + ' 天前';
+  if (d < 60000) return t('time.justNow');
+  if (d < 3600000) return t('time.minAgo', { n: Math.floor(d / 60000) });
+  if (d < 86400000) return t('time.hourAgo', { n: Math.floor(d / 3600000) });
+  if (d < 86400000 * 30) return t('time.dayAgo', { n: Math.floor(d / 86400000) });
   const dt = new Date(ts);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }

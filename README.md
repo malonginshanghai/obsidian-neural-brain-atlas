@@ -15,6 +15,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 - **3D interaction** — drag to orbit the whole 3D brain (shell and neuron cloud rotate together), `Shift` + drag (or right-drag) to pan, scroll to zoom.
 - **Left panel — vault vitals** — notes, synapses, tags, average connections, isolated neurons, link coverage, live firing telemetry, region distribution with counts, top tags.
 - **Right panel — insights & details** — top hubs, recently updated notes, network topology; click any neuron or region to inspect inbound/outbound/co-activation synapses, tags, word count and jump straight to the note.
+- **8 interface languages** — 简体中文, English, 日本語, 한국어, Español, Français, Deutsch and Русский. Pick a language in settings or follow Obsidian's language automatically; switching applies instantly to panels, tooltips, notifications, commands and 3D canvas labels.
 - **Search, filter, live rebuild** — search notes or tags to highlight matches; click a region to focus it; the atlas rebuilds incrementally about a second after your vault changes.
 
 ![Rotated 3D view](docs/screenshots/rotated-3d.jpg)
@@ -47,6 +48,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 
 ## Settings
 
+- **Interface language** — Auto (follow Obsidian), 简体中文, English, 日本語, 한국어, Español, Français, Deutsch, Русский
 - **Firing rate** (0–40 pulses per second)
 - **Enable firing animation**
 - **Show region labels**
@@ -88,6 +90,7 @@ node tools/make-sample-vault.js                 # synthetic demo vault (630 note
 node tools/build-demo.js "$(pwd)/demo/sample-vault"   # build offline fixture
 /usr/local/bin/python3 tools/screenshot.py      # offline visual check
 /usr/local/bin/python3 tools/interact_test.py   # interaction regression
+/usr/local/bin/python3 tools/i18n_test.py       # language switching regression (all 8 locales)
 ```
 
 ## License

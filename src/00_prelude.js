@@ -15,4 +15,5 @@ const DEFAULT_SETTINGS = {
   linkDim: 1,           // 连线亮度系数
   excludedFolders: '',  // 排除的文件夹（每行一个）
   maxNodes: 4000,       // 最大渲染节点数（性能保护）
+  language: 'auto',     // 界面语言：auto | zh | en | ja | ko | es | fr | de | ru
 };
