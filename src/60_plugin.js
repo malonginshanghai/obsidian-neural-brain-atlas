@@ -98,6 +98,17 @@ class BrainSettingTab extends PluginSettingTab {
           this.plugin.saveSettings();
         }));
 
+    new Setting(c)
+      .setName(t('set.classify'))
+      .setDesc(t('set.classify.desc'))
+      .addToggle((tg) => tg
+        .setValue(this.plugin.settings.enhancedClassification === true)
+        .onChange((v) => {
+          this.plugin.settings.enhancedClassification = v === true;
+          this.plugin.saveSettings();
+          this.plugin.rebuildOpenViews();
+        }));
+
     // ---- 自定义关键词：每个脑区一个输入框 ----
     c.createEl('h3', { text: t('set.kw.title') });
     c.createEl('p', { text: t('set.kw.desc'), cls: 'setting-item-description' });

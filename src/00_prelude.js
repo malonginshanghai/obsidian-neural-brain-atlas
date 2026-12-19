@@ -16,5 +16,6 @@ const DEFAULT_SETTINGS = {
   excludedFolders: '',  // 排除的文件夹（每行一个）
   maxNodes: 4000,       // 最大渲染节点数（性能保护）
   language: 'auto',     // 界面语言：auto（跟随 Obsidian）/ zh / fr
+  enhancedClassification: false, // Independent of the UI language
   customKeywords: {},   // 自定义关键词：{ 脑区 id: "关键词1, 关键词2" }
 };

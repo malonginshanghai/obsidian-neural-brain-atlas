@@ -64,7 +64,7 @@ The interface is available in **Chinese** (default) and **French**. *Automatic* 
 
 All interface strings live in `src/02_i18n.js`. To add a language, add one table to `LOCALES` (interface strings) and one to `REGION_L10N` (region names, roles and descriptions), then map the language code in `resolveLocale()`. Missing keys fall back to Chinese.
 
-Notes are classified by keyword. Besides the original Chinese keywords, `src/10_regions.js` carries a French list (`REGION_KEYWORDS_FR`) that is always active, whatever the interface language. Latin-script keywords (`API`, `BI`, `projet`…) match whole words only, ignoring case and accents, so that `bien` or `rapide` no longer count as `BI` or `API`.
+The interface language never selects a classification mode. The original classifier is used by default. Enable **Advanced classification** in settings to add the French keyword list and use accent-insensitive, whole-word Latin matching. In that mode `bien` and `rapide` no longer match `BI` and `API`, but existing names such as `PowerBI` and `OpenAPI` may also change regions. Turn the option off to return to the original matching rules. Explicitly entered custom keywords remain available in each mode.
 
 ## Installation
 

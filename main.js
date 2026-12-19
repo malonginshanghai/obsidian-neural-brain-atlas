@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
   excludedFolders: '',  // 排除的文件夹（每行一个）
   maxNodes: 4000,       // 最大渲染节点数（性能保护）
   language: 'auto',     // 界面语言：auto（跟随 Obsidian）/ zh / fr
+  enhancedClassification: false, // Independent of the UI language
   customKeywords: {},   // 自定义关键词：{ 脑区 id: "关键词1, 关键词2" }
 };
 // ============================================================================
@@ -135,6 +136,8 @@ const LOCALES = {
     'set.lang': '界面语言',
     'set.lang.desc': '“自动”跟随 Obsidian 的语言设置。命令名称与侧边栏图标提示在重启 Obsidian 后更新。',
     'set.lang.auto': '自动',
+    'set.classify': '增强分类（法语词库和西文整词匹配）',
+    'set.classify.desc': '默认关闭，沿用原分类。开启后部分笔记可能换区；关闭可恢复原规则。切换界面语言不会改变分类规则。',
     'set.rate': '神经放电速度',
     'set.rate.desc': '每秒新生成的神经冲动数量（0 - 40）',
     'set.pulse': '启用神经放电',
@@ -268,6 +271,8 @@ const LOCALES = {
     'set.lang': 'Langue de l\'interface',
     'set.lang.desc': '« Automatique » suit la langue d\'Obsidian. Le nom des commandes et l\'infobulle du ruban sont mis à jour au redémarrage d\'Obsidian.',
     'set.lang.auto': 'Automatique',
+    'set.classify': 'Classification avancée (lexique français et mots entiers)',
+    'set.classify.desc': "Désactivée par défaut pour conserver le classement d’origine. Cette option peut déplacer des notes ; désactivez-la pour retrouver les règles d’origine. La langue de l’interface ne change pas les règles.",
     'set.rate': 'Fréquence des influx',
     'set.rate.desc': 'Nombre de nouveaux influx nerveux générés par seconde (0 à 40)',
     'set.pulse': 'Activer les influx nerveux',
@@ -610,6 +615,7 @@ REGIONS.forEach((r, i) => {
   // 含中日韩字符的关键词保持原有的子串匹配。
   r.kwBase = r.keywords.concat(REGION_KEYWORDS_FR[r.id] || []).map(compileKeyword);
   r.kw = r.kwBase;
+  r.kwLegacy = r.keywords;
 });
 
 function compileKeyword(entry) {
@@ -639,8 +645,9 @@ function parseKeywordList(text) {
 function setCustomKeywords(map) {
   map = map || {};
   for (const r of REGIONS) {
-    const custom = parseKeywordList(map[r.id]).map((k) => compileKeyword([k, CUSTOM_KEYWORD_WEIGHT]));
-    r.kw = custom.length ? r.kwBase.concat(custom) : r.kwBase;
+    const custom = parseKeywordList(map[r.id]).map((k) => [k, CUSTOM_KEYWORD_WEIGHT]);
+    r.kwLegacy = custom.length ? r.keywords.concat(custom) : r.keywords;
+    r.kw = custom.length ? r.kwBase.concat(custom.map(compileKeyword)) : r.kwBase;
   }
 }
 
@@ -648,7 +655,70 @@ function setCustomKeywords(map) {
  * 根据标签 / 标题 / 路径判断笔记所属脑区
  * @returns {{region:string, secondary:string|null, scores:Object}}
  */
-function classifyNote(tags, title, path) {
+function classifyNote(tags, title, path, enhanced = false) {
+  return enhanced === true
+    ? classifyEnhanced(tags, title, path)
+    : classifyLegacy(tags, title, path);
+}
+
+// Keep legacy tag/title/path matching unchanged unless users explicitly opt in.
+function classifyLegacy(tags, title, path) {
+  const cleanTags = [];
+  if (Array.isArray(tags)) {
+    for (const raw of tags) {
+      const t = String(raw == null ? '' : raw).replace(/^#/, '').trim();
+      if (t && !CLASSIFY_IGNORE_TAGS.has(t)) cleanTags.push(t.toLowerCase());
+    }
+  }
+  const tp = (String(title || '') + ' ' + String(path || '')).toLowerCase();
+  const scores = {};
+  let best = null, bestScore = 0;
+  for (const r of REGIONS) {
+    // 每个区域得分 = 最强标签权重 + 其余命中标签的微弱加成（避免“标签多就赢”）
+    let maxW = 0, extra = 0;
+    for (const kwEntry of r.kwLegacy) {
+      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
+      const kwW = Array.isArray(kwEntry) ? kwEntry[1] : 12;
+      const kw = kwRaw.toLowerCase();
+      let hitW = 0;
+      for (const t of cleanTags) {
+        if (t === kw) { hitW = kwW; break; }
+      }
+      if (!hitW) {
+        for (const t of cleanTags) {
+          if (t.length >= 2 && t.includes(kw)) { hitW = Math.max(3, Math.round(kwW / 2)); break; }
+        }
+      }
+      if (hitW) {
+        if (hitW > maxW) { extra += maxW * 0.06; maxW = hitW; }
+        else extra += hitW * 0.06;
+      }
+    }
+    // 标题/路径弱信号：最多 +1.5
+    let tpBonus = 0, tpCount = 0;
+    for (const kwEntry of r.kwLegacy) {
+      if (tpCount >= 2) break;
+      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
+      if (kwRaw.length < 2) continue;
+      if (tp.indexOf(kwRaw.toLowerCase()) !== -1) { tpBonus += 0.75; tpCount++; }
+    }
+    let s = maxW ? maxW + extra + tpBonus * 0.5 : tpBonus;
+    if (s <= 0) continue;
+    s = Math.round(s * 100) / 100;
+    scores[r.id] = s;
+    if (s > bestScore) { bestScore = s; best = r.id; }
+  }
+  if (!best || bestScore < 0.75) best = 'brainstem';
+  let secondary = null, secondScore = 0;
+  for (const id in scores) {
+    if (id === best) continue;
+    if (scores[id] > secondScore) { secondScore = scores[id]; secondary = id; }
+  }
+  if (secondScore < 6) secondary = null;
+  return { region: best, secondary: secondary, scores: scores };
+}
+
+function classifyEnhanced(tags, title, path) {
   const cleanTags = [], tagWords = [];
   if (Array.isArray(tags)) {
     for (const raw of tags) {
@@ -743,7 +813,7 @@ function buildBrainData(app, settings) {
       const t = String(raw).replace(/^#/, '').trim();
       if (t && clean.indexOf(t) === -1) clean.push(t);
     }
-    const cls = classifyNote(clean, file.basename, file.path);
+    const cls = classifyNote(clean, file.basename, file.path, settings.enhancedClassification === true);
     const node = {
       id: nodes.length,
       path: file.path,
@@ -2848,6 +2918,17 @@ class BrainSettingTab extends PluginSettingTab {
         .onChange((v) => {
           this.plugin.settings.excludedFolders = v;
           this.plugin.saveSettings();
+        }));
+
+    new Setting(c)
+      .setName(t('set.classify'))
+      .setDesc(t('set.classify.desc'))
+      .addToggle((tg) => tg
+        .setValue(this.plugin.settings.enhancedClassification === true)
+        .onChange((v) => {
+          this.plugin.settings.enhancedClassification = v === true;
+          this.plugin.saveSettings();
+          this.plugin.rebuildOpenViews();
         }));
 
     // ---- 自定义关键词：每个脑区一个输入框 ----

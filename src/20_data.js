@@ -32,7 +32,7 @@ function buildBrainData(app, settings) {
       const t = String(raw).replace(/^#/, '').trim();
       if (t && clean.indexOf(t) === -1) clean.push(t);
     }
-    const cls = classifyNote(clean, file.basename, file.path);
+    const cls = classifyNote(clean, file.basename, file.path, settings.enhancedClassification === true);
     const node = {
       id: nodes.length,
       path: file.path,

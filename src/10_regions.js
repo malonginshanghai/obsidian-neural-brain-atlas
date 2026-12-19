@@ -140,6 +140,7 @@ REGIONS.forEach((r, i) => {
   // 含中日韩字符的关键词保持原有的子串匹配。
   r.kwBase = r.keywords.concat(REGION_KEYWORDS_FR[r.id] || []).map(compileKeyword);
   r.kw = r.kwBase;
+  r.kwLegacy = r.keywords;
 });
 
 function compileKeyword(entry) {
@@ -169,8 +170,9 @@ function parseKeywordList(text) {
 function setCustomKeywords(map) {
   map = map || {};
   for (const r of REGIONS) {
-    const custom = parseKeywordList(map[r.id]).map((k) => compileKeyword([k, CUSTOM_KEYWORD_WEIGHT]));
-    r.kw = custom.length ? r.kwBase.concat(custom) : r.kwBase;
+    const custom = parseKeywordList(map[r.id]).map((k) => [k, CUSTOM_KEYWORD_WEIGHT]);
+    r.kwLegacy = custom.length ? r.keywords.concat(custom) : r.keywords;
+    r.kw = custom.length ? r.kwBase.concat(custom.map(compileKeyword)) : r.kwBase;
   }
 }
 
@@ -178,7 +180,70 @@ function setCustomKeywords(map) {
  * 根据标签 / 标题 / 路径判断笔记所属脑区
  * @returns {{region:string, secondary:string|null, scores:Object}}
  */
-function classifyNote(tags, title, path) {
+function classifyNote(tags, title, path, enhanced = false) {
+  return enhanced === true
+    ? classifyEnhanced(tags, title, path)
+    : classifyLegacy(tags, title, path);
+}
+
+// Keep legacy tag/title/path matching unchanged unless users explicitly opt in.
+function classifyLegacy(tags, title, path) {
+  const cleanTags = [];
+  if (Array.isArray(tags)) {
+    for (const raw of tags) {
+      const t = String(raw == null ? '' : raw).replace(/^#/, '').trim();
+      if (t && !CLASSIFY_IGNORE_TAGS.has(t)) cleanTags.push(t.toLowerCase());
+    }
+  }
+  const tp = (String(title || '') + ' ' + String(path || '')).toLowerCase();
+  const scores = {};
+  let best = null, bestScore = 0;
+  for (const r of REGIONS) {
+    // 每个区域得分 = 最强标签权重 + 其余命中标签的微弱加成（避免“标签多就赢”）
+    let maxW = 0, extra = 0;
+    for (const kwEntry of r.kwLegacy) {
+      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
+      const kwW = Array.isArray(kwEntry) ? kwEntry[1] : 12;
+      const kw = kwRaw.toLowerCase();
+      let hitW = 0;
+      for (const t of cleanTags) {
+        if (t === kw) { hitW = kwW; break; }
+      }
+      if (!hitW) {
+        for (const t of cleanTags) {
+          if (t.length >= 2 && t.includes(kw)) { hitW = Math.max(3, Math.round(kwW / 2)); break; }
+        }
+      }
+      if (hitW) {
+        if (hitW > maxW) { extra += maxW * 0.06; maxW = hitW; }
+        else extra += hitW * 0.06;
+      }
+    }
+    // 标题/路径弱信号：最多 +1.5
+    let tpBonus = 0, tpCount = 0;
+    for (const kwEntry of r.kwLegacy) {
+      if (tpCount >= 2) break;
+      const kwRaw = Array.isArray(kwEntry) ? kwEntry[0] : kwEntry;
+      if (kwRaw.length < 2) continue;
+      if (tp.indexOf(kwRaw.toLowerCase()) !== -1) { tpBonus += 0.75; tpCount++; }
+    }
+    let s = maxW ? maxW + extra + tpBonus * 0.5 : tpBonus;
+    if (s <= 0) continue;
+    s = Math.round(s * 100) / 100;
+    scores[r.id] = s;
+    if (s > bestScore) { bestScore = s; best = r.id; }
+  }
+  if (!best || bestScore < 0.75) best = 'brainstem';
+  let secondary = null, secondScore = 0;
+  for (const id in scores) {
+    if (id === best) continue;
+    if (scores[id] > secondScore) { secondScore = scores[id]; secondary = id; }
+  }
+  if (secondScore < 6) secondary = null;
+  return { region: best, secondary: secondary, scores: scores };
+}
+
+function classifyEnhanced(tags, title, path) {
   const cleanTags = [], tagWords = [];
   if (Array.isArray(tags)) {
     for (const raw of tags) {
