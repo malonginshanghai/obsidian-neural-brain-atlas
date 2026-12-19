@@ -55,12 +55,12 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 - **Excluded folders**
 - **Auto-open on startup**
 - **Rescan vault**
-- **Interface language** (Automatic / 中文 / Français)
+- **Interface language** (Automatic / 中文 / Français / English)
 - **Custom keywords** — one field per region: your own comma-separated keywords (tags, title or folder words). They outrank the built-in keywords, and the atlas is reclassified as soon as you stop typing
 
 ## Languages
 
-The interface is available in **Chinese** (default) and **French**. *Automatic* follows Obsidian's own language setting: French when Obsidian is in French, Chinese otherwise. The language can also be forced in the plugin settings; open atlas views switch immediately, command names and the ribbon tooltip after restarting Obsidian.
+The interface is available in **Chinese** (default), **French** and **English**. *Automatic* follows Obsidian's own language setting: French when Obsidian is in French, Chinese when it is in Chinese, English for any other language. The language can also be forced in the plugin settings; open atlas views switch immediately, command names and the ribbon tooltip after restarting Obsidian.
 
 All interface strings live in `src/02_i18n.js`. To add a language, add one table to `LOCALES` (interface strings) and one to `REGION_L10N` (region names, roles and descriptions), then map the language code in `resolveLocale()`. Missing keys fall back to Chinese.
 

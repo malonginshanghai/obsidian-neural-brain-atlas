@@ -1,8 +1,8 @@
 // ============================================================================
-// 02_i18n.js  —  界面多语言（zh 为默认语言，fr 为法语翻译）
+// 02_i18n.js  —  界面多语言（zh 为默认语言，fr 为法语翻译，en 为英语翻译）
 //   · t(key, vars)      取当前语言的文案，缺失时回退到中文
 //   · tn(key, n, vars)  带单复数的文案（key.one / key.many）
-//   · setLocale(pref)   'auto' 跟随 Obsidian 语言；也可强制 'zh' / 'fr'
+//   · setLocale(pref)   'auto' 跟随 Obsidian 语言；也可强制 'zh' / 'fr' / 'en'
 //   新增语言：在 LOCALES 与 REGION_L10N 中各加一份同名表即可
 // ============================================================================
 
@@ -274,6 +274,142 @@ const LOCALES = {
     'set.rescan.desc': 'Reconstruit immédiatement l\'atlas à partir des notes actuelles',
     'set.rescan.btn': 'Réanalyser',
   },
+
+  en: {
+    'app.name': 'Neural Brain Atlas',
+    'brand.sub': 'NEURAL BRAIN ATLAS',
+    'num.sep': ',',
+    'num.dec': '.',
+    'num.pct': '%',
+    'date.order': 'ymd',
+    'plural.zero': 'many',
+
+    'search.placeholder': 'Search notes, tags…',
+    'search.hits.one': '{n} match',
+    'search.hits.many': '{n} matches',
+    'search.none': 'No match',
+    'btn.fit': 'Fit view',
+    'btn.fit.tip': 'Reset the 3D camera and show the whole brain',
+    'btn.pulse': 'Pulses',
+    'btn.pulse.tip': 'Turn the nerve impulse animation on or off',
+    'btn.rescan': 'Rescan',
+    'btn.rescan.tip': 'Rescan the vault',
+    'hint': 'Drag: rotate · Shift+drag: pan · Wheel: zoom · Click: select · Double-click: open',
+    'notice.rescanned': 'Neural Brain Atlas: vault rescanned',
+    'notice.notfound': 'Note not found: ',
+    'index.title': 'Indexing the vault…',
+    'index.sub': 'Waiting for Obsidian to resolve links',
+
+    'left.overview': 'Overview',
+    'left.vault': 'VAULT',
+    'kpi.notes': 'Notes',
+    'kpi.links': 'Synapses',
+    'kpi.tags': 'Tags',
+    'kpi.avg': 'Avg. links',
+    'kpi.isolated': 'Isolated',
+    'kpi.coverage': 'Coverage',
+    'left.footnote': 'Notes linked by wikilink: {real}% · edited in 7 days: {recent}<br>Wikilinks: {links} · co-activations: {inferred}',
+    'live.title': 'Neural activity',
+    'live.tag': 'LIVE',
+    'live.rate': 'Pulses fired',
+    'live.rate.value': '{n} / s',
+    'live.paused': 'Paused',
+    'live.active': 'Active neurons',
+    'live.pulses': 'Pulses in transit',
+    'live.regions': 'Active regions',
+    'regions.title': 'Brain regions',
+    'regions.unit': '{n} REGIONS',
+    'tags.title': 'Most used tags',
+    'tags.sub': 'TOP TAGS',
+    'tags.tip': 'Search this tag',
+
+    'detail.back': '← Overview',
+    'detail.in': 'Incoming',
+    'detail.out': 'Outgoing',
+    'detail.total': 'Synapses',
+    'detail.words': 'Words',
+    'detail.role': 'Function · ',
+    'detail.secondary': 'Associated region: ',
+    'detail.modified': 'Modified: ',
+    'detail.open': 'Open note',
+    'detail.focus': 'Center',
+    'detail.out.title': 'Outgoing synapses',
+    'detail.out.empty': 'This neuron links to no note',
+    'detail.in.title': 'Incoming synapses',
+    'detail.in.empty': 'No note links to this neuron',
+    'detail.co.title': 'Co-activation synapses',
+    'detail.co.empty': 'No co-activation through a shared tag',
+
+    'region.notes': 'Notes',
+    'region.internal': 'Internal',
+    'region.external': 'External',
+    'region.avg': 'Avg. links',
+    'region.tags': 'Tags in this region',
+    'region.top': 'Main neurons',
+    'region.top.sub': 'TOP NODES',
+    'region.empty': 'No notes in this region',
+
+    'ov.hubs': 'Main hubs',
+    'ov.hubs.sub': 'TOP HUBS',
+    'ov.recent': 'Recently changed',
+    'ov.recent.sub': 'RECENT',
+    'ov.topology': 'Topology',
+    'ov.topology.sub': 'NETWORK',
+    'topo.real': 'Explicit wikilinks',
+    'topo.inferred': 'Co-activations by tag',
+    'topo.internal': 'Synapses within a region',
+    'topo.cross': 'Projections between regions',
+    'topo.ratio': 'Synapses per neuron',
+    'topo.maxhub': 'Degree of the largest hub',
+    'topo.isolated': 'Share of isolated neurons',
+    'guide.title': 'How to use',
+    'guide.sub': 'GUIDE',
+    'guide.1': '<kbd>Drag</kbd> — rotate the 3D brain and the neuron cloud',
+    'guide.2': '<kbd>Click</kbd> a neuron — show its details and highlight its synapses',
+    'guide.3': '<kbd>Double-click</kbd> a neuron — open the note directly',
+    'guide.4': '<kbd>Click</kbd> a region on the left — show the profile of that area',
+    'guide.5': '<kbd>Drag</kbd> — rotate the 3D view; <kbd>Shift+drag</kbd> pan; <kbd>Wheel</kbd> zoom',
+    'guide.6': '<kbd>Search</kbd> — highlight the matching notes',
+
+    'tip.synapses.one': '{n} synapse',
+    'tip.synapses.many': '{n} synapses',
+    'tip.isolated': ' (isolated)',
+    'canvas.nodes': 'NOTES',
+    'time.now': 'just now',
+    'time.min': '{n} min ago',
+    'time.hour': '{n} h ago',
+    'time.day': '{n} d ago',
+
+    'cmd.open': 'Open Neural Brain Atlas',
+    'cmd.rescan': 'Rescan the vault and rebuild Neural Brain Atlas',
+    'set.title': 'Neural Brain Atlas · Settings',
+    'set.lang': 'Interface language',
+    'set.lang.desc': '“Automatic” follows the language of Obsidian. Command names and the ribbon tooltip are updated when Obsidian restarts.',
+    'set.lang.auto': 'Automatic',
+    'set.classify': 'Enhanced classification (French lexicon and whole-word matching)',
+    'set.classify.desc': 'Off by default, to keep the original classification. Turning it on can move notes to another region; turn it off to get the original rules back. The interface language does not change the rules.',
+    'set.rate': 'Pulse rate',
+    'set.rate.desc': 'Number of new nerve impulses generated per second (0 to 40)',
+    'set.pulse': 'Enable nerve impulses',
+    'set.pulse.desc': 'When off, the canvas stays still and shows only the static atlas',
+    'set.labels': 'Show region names',
+    'set.labels.desc': 'Labels each functional area on the 3D canvas (prefrontal cortex / parietal lobe / temporal lobe / occipital lobe / cerebellum / brainstem / motor cortex / limbic system)',
+    'set.infer': 'Co-activation synapses by tag',
+    'set.infer.desc': 'Adds a weak link between notes that share a tag (3 at most per note), so that notes without wikilinks also join the neural network',
+    'set.dim': 'Synapse brightness',
+    'set.dim.desc': '0.2 very faint · 1 normal · 2 bright',
+    'set.excl': 'Excluded folders',
+    'set.excl.desc': 'Path prefixes of the folders to leave out of the atlas, separated by commas (e.g. Templates, Archive)',
+    'set.excl.ph': 'Templates, Archive',
+    'set.kw.title': 'Custom keywords',
+    'set.kw.desc': 'Add your own keywords to each region (words from your tags, titles or folders), separated by commas. They take precedence over the built-in keywords; the atlas is reclassified once you stop typing.',
+    'set.kw.ph': 'keyword 1, keyword 2',
+    'set.auto': 'Open at startup',
+    'set.auto.desc': 'Shows Neural Brain Atlas in a new tab when Obsidian opens',
+    'set.rescan': 'Rescan the vault',
+    'set.rescan.desc': 'Rebuilds the atlas right away from the current notes',
+    'set.rescan.btn': 'Rescan',
+  },
 };
 
 // 脑区文案翻译（中文原文保留在 10_regions.js 的 REGIONS 中）
@@ -321,6 +457,48 @@ const REGION_L10N = {
       desc: 'Centre vital qui relie le cerveau au corps. Accueille les index, les archives, les sommaires et les documents bruts pas encore classés.',
     },
   },
+  en: {
+    prefrontal: {
+      name: 'Prefrontal cortex', short: 'PREFRONTAL',
+      role: 'Decision · Planning · Executive control',
+      desc: 'The brain\'s “command post”: goal planning, decision making and self-management. Holds task reviews, business plans, procedures and working methods.',
+    },
+    motor: {
+      name: 'Motor cortex', short: 'MOTOR',
+      role: 'Execution · Automation · Development',
+      desc: 'Turns plans into actions. Holds RPA, automated flows, scripts, agent skills and AI model integration: everything that “gets things moving”.',
+    },
+    parietal: {
+      name: 'Parietal lobe', short: 'PARIETAL',
+      role: 'Data · Analysis · Business',
+      desc: 'Spatial perception and integration of information from many sources. Holds BI reports, data analysis, supply chain, pricing, ERP and business systems.',
+    },
+    temporal: {
+      name: 'Temporal lobe', short: 'TEMPORAL',
+      role: 'Language · Learning · Communication',
+      desc: 'The center of language comprehension and memory. Holds writing and marketing, collaborative work, training, knowledge base syncing and prompt optimization.',
+    },
+    occipital: {
+      name: 'Occipital lobe', short: 'OCCIPITAL',
+      role: 'Vision · Design · Image',
+      desc: 'The visual cortex, which processes images and shapes. Holds AI image and video, logos and brand identity, and presentation layout.',
+    },
+    limbic: {
+      name: 'Limbic system', short: 'LIMBIC',
+      role: 'Emotion · Motivation · Memory',
+      desc: 'The seat of emotions and long-term memory (hippocampus included). Holds investing and personal finance, daily life, travel, health, sport and leisure.',
+    },
+    cerebellum: {
+      name: 'Cerebellum', short: 'CEREBELLUM',
+      role: 'Coordination · Operations · Infrastructure',
+      desc: 'Keeps the system balanced and finely coordinated. Holds infrastructure operations, networking, security and penetration testing, NAS storage and server monitoring.',
+    },
+    brainstem: {
+      name: 'Brainstem', short: 'BRAINSTEM',
+      role: 'Base · Index · Unclassified',
+      desc: 'The vital center that links the brain to the body. Holds indexes, archives, tables of contents and raw documents not yet classified.',
+    },
+  },
 };
 
 let LOCALE = 'zh';
@@ -334,10 +512,12 @@ function detectObsidianLang() {
   }
 }
 
-// 目前只有 zh / fr：法语界面用 fr，其余语言保持原有的中文界面
+// zh / fr / en：法语界面用 fr，中文界面用 zh，其余语言用英语界面
 function resolveLocale(pref) {
   const raw = String(pref && pref !== 'auto' ? pref : detectObsidianLang()).toLowerCase();
-  return raw.indexOf('fr') === 0 ? 'fr' : 'zh';
+  if (raw.indexOf('fr') === 0) return 'fr';
+  if (raw.indexOf('zh') === 0) return 'zh';
+  return 'en';
 }
 
 function applyRegionLocale() {
@@ -372,5 +552,7 @@ function t(key, vars) {
 function tn(key, n, vars) {
   const one = LOCALES[LOCALE][key + '.one'];
   const v = Object.assign({ n: n }, vars || {});
-  return t(n < 2 && one != null ? key + '.one' : key + '.many', v);
+  // 法语 0 用单数（n < 2）；'plural.zero' 为 'many' 的语言（英语）只有 1 用单数
+  const single = LOCALES[LOCALE]['plural.zero'] === 'many' ? n === 1 : n < 2;
+  return t(single && one != null ? key + '.one' : key + '.many', v);
 }

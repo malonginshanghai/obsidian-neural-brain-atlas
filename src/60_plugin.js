@@ -20,6 +20,7 @@ class BrainSettingTab extends PluginSettingTab {
         .addOption('auto', t('set.lang.auto'))
         .addOption('zh', '中文')
         .addOption('fr', 'Français')
+        .addOption('en', 'English')
         .setValue(this.plugin.settings.language || 'auto')
         .onChange((v) => {
           this.plugin.settings.language = v;
