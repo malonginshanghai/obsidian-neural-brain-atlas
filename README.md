@@ -4,7 +4,13 @@ Turn your Obsidian vault into a glowing, firing **3D brain**.
 
 Neural Brain Atlas maps every note in your vault to a functional brain region, places the knowledge points inside a 3D brain volume, connects them as a neural network, and animates electrical pulses traveling along the synapses — while live vault metrics are displayed in panels on the left and right.
 
-![Overview](docs/screenshots/overview.jpg)
+![15-second demo: search a sample note, follow a connection, and open it](docs/screenshots/neural-brain-atlas-demo.gif)
+
+*Recorded with v1.2.0 in the browser demo using a synthetic 630-note vault. The final pane is a demo note preview, not a real vault.*
+
+[Install from the Obsidian community directory](https://community.obsidian.md/plugins/neural-brain-graph) · [Report a wrong classification](https://github.com/malonginshanghai/obsidian-neural-brain-atlas/issues/new?template=classification.yml) · [Suggest a keyword](https://github.com/malonginshanghai/obsidian-neural-brain-atlas/issues/new?template=keyword.yml)
+
+**Please share only anonymized examples.** The plugin version and one to three made-up titles or tags are enough. Don't upload your vault or paste private note contents.
 
 ## Features
 
@@ -60,7 +66,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 
 ## Installation
 
-### From the Community Plugins browser (after approval)
+### From the Community Plugins browser
 
 *Settings → Community plugins → Browse → search for "Neural Brain Atlas" → Install → Enable.*
 
