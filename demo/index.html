@@ -68,6 +68,7 @@ window.require = function (name) { return name === 'obsidian' ? window.__OBS : {
     loadData: function () { return Promise.resolve({}); },
     applyRendererOptions: function () {},
     rebuildOpenViews: function () {},
+    applyTheme: function () { if (window.__view) window.__view.applyTheme(); },
   };
   var view = new BrainView({}, plugin);
   window.__view = view;

@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
   excludedFolders: '',  // 排除的文件夹（每行一个）
   maxNodes: 4000,       // 最大渲染节点数（性能保护）
   language: 'auto',     // 界面语言：auto | zh | en | ja | ko | es | fr | de | ru
+  theme: 'abyss',       // 配色方案：abyss | aurora | nebula | ember | crimson | ice
 };
 // ============================================================================
 // 05_utils.js  —  通用工具
@@ -43,9 +44,10 @@ function hexToRgb(hex) {
   const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
-function rgba(hex, a) {
-  const c = hexToRgb(hex);
-  return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+function rgba(c, a) {
+  if (Array.isArray(c)) return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+  const rgb = hexToRgb(c);
+  return 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + a + ')';
 }
 function esc(s) {
   return String(s == null ? '' : s)
@@ -264,6 +266,155 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = { REGIONS: REGIONS, classifyNote: classifyNote, CLASSIFY_IGNORE_TAGS: CLASSIFY_IGNORE_TAGS, DISPLAY_HIDE_TAGS: DISPLAY_HIDE_TAGS };
 }
 // ============================================================================
+// 12_theme.js  —  配色方案（界面 CSS 变量 + 3D 神经元画布调色板）
+//   · 6 套主题：abyss 深空蓝（默认）/ aurora 极光青 / nebula 星云紫 /
+//               ember 熔岩琥珀 / crimson 赤焰红 / ice 极地冰青
+//   · 切换主题时：更新 REGIONS 逐区颜色 + 重绘界面面板 + 重绘画布精灵/背景
+// ============================================================================
+
+const THEMES = [
+  {
+    id: 'abyss',
+    regions: {
+      prefrontal: '#7c9cff', motor: '#ffb454', parietal: '#4fd1c5', temporal: '#b388ff',
+      occipital: '#ff7eb6', limbic: '#ffd166', cerebellum: '#6ee7a8', brainstem: '#8c9dc0',
+    },
+    canvas: {
+      bg: ['#081423', '#040c18', '#01040a'],
+      shell: [120, 176, 255], fill: [10, 26, 52], ribBack: [105, 160, 250], ribFront: [132, 186, 255],
+      eq: [140, 198, 255], glow: [70, 150, 255], star: [165, 205, 255],
+      infer: [122, 172, 255], cross: [150, 190, 255],
+      plate: [2, 7, 15], plateStroke: [1, 4, 10],
+      highlight: [255, 224, 102], highlightText: [255, 232, 140],
+      title: [240, 248, 255], titleBg: [8, 14, 26],
+    },
+  },
+  {
+    id: 'aurora',
+    regions: {
+      prefrontal: '#58d8c0', motor: '#ffc46b', parietal: '#62b8ff', temporal: '#b48cff',
+      occipital: '#ff8fb0', limbic: '#ffe07a', cerebellum: '#8ce88f', brainstem: '#8fb3ad',
+    },
+    canvas: {
+      bg: ['#061b19', '#031110', '#010807'],
+      shell: [90, 225, 195], fill: [8, 34, 33], ribBack: [70, 190, 165], ribFront: [120, 240, 210],
+      eq: [160, 255, 225], glow: [40, 210, 175], star: [175, 240, 225],
+      infer: [90, 210, 180], cross: [130, 230, 205],
+      plate: [2, 14, 13], plateStroke: [1, 8, 7],
+      highlight: [255, 232, 130], highlightText: [255, 242, 170],
+      title: [240, 255, 250], titleBg: [4, 20, 18],
+    },
+  },
+  {
+    id: 'nebula',
+    regions: {
+      prefrontal: '#9d8cff', motor: '#ff9f6e', parietal: '#4fd8e8', temporal: '#e08cff',
+      occipital: '#ff7ec2', limbic: '#ffd166', cerebellum: '#6ee7a8', brainstem: '#a99bc8',
+    },
+    canvas: {
+      bg: ['#160d2c', '#0c0719', '#04020c'],
+      shell: [170, 140, 255], fill: [24, 14, 48], ribBack: [135, 105, 230], ribFront: [195, 165, 255],
+      eq: [214, 180, 255], glow: [150, 95, 255], star: [210, 190, 255],
+      infer: [160, 125, 245], cross: [190, 160, 255],
+      plate: [10, 6, 20], plateStroke: [5, 3, 12],
+      highlight: [255, 216, 120], highlightText: [255, 232, 160],
+      title: [246, 240, 255], titleBg: [16, 10, 32],
+    },
+  },
+  {
+    id: 'ember',
+    regions: {
+      prefrontal: '#ffb86b', motor: '#ff7a59', parietal: '#ffd166', temporal: '#c9a0ff',
+      occipital: '#ff8fa3', limbic: '#f6e27a', cerebellum: '#8fd694', brainstem: '#c9a487',
+    },
+    canvas: {
+      bg: ['#1c1006', '#110903', '#080301'],
+      shell: [255, 170, 85], fill: [44, 22, 9], ribBack: [200, 125, 55], ribFront: [255, 200, 125],
+      eq: [255, 205, 130], glow: [255, 140, 45], star: [255, 225, 190],
+      infer: [235, 165, 95], cross: [255, 195, 130],
+      plate: [20, 11, 5], plateStroke: [10, 5, 2],
+      highlight: [255, 235, 150], highlightText: [255, 245, 185],
+      title: [255, 248, 238], titleBg: [24, 13, 6],
+    },
+  },
+  {
+    id: 'crimson',
+    regions: {
+      prefrontal: '#ff8fa3', motor: '#ffb454', parietal: '#ff6b81', temporal: '#d99cff',
+      occipital: '#ff7eb6', limbic: '#ffd166', cerebellum: '#6ee7a8', brainstem: '#c9a0a8',
+    },
+    canvas: {
+      bg: ['#1a0810', '#0f0509', '#070205'],
+      shell: [255, 115, 140], fill: [42, 12, 22], ribBack: [200, 80, 105], ribFront: [255, 160, 180],
+      eq: [255, 165, 185], glow: [255, 70, 100], star: [255, 200, 215],
+      infer: [230, 110, 135], cross: [255, 155, 175],
+      plate: [20, 6, 11], plateStroke: [10, 3, 5],
+      highlight: [255, 225, 145], highlightText: [255, 238, 175],
+      title: [255, 242, 246], titleBg: [24, 7, 13],
+    },
+  },
+  {
+    id: 'ice',
+    regions: {
+      prefrontal: '#8fd8ff', motor: '#ffc98a', parietal: '#7ff0dd', temporal: '#b6a8ff',
+      occipital: '#ff9fc8', limbic: '#ffe08a', cerebellum: '#7ef0b0', brainstem: '#9fb6c4',
+    },
+    canvas: {
+      bg: ['#0d1c26', '#07131b', '#03090e'],
+      shell: [140, 215, 245], fill: [12, 34, 48], ribBack: [105, 175, 210], ribFront: [175, 230, 255],
+      eq: [205, 240, 255], glow: [90, 195, 240], star: [215, 240, 255],
+      infer: [125, 195, 225], cross: [165, 220, 245],
+      plate: [4, 16, 22], plateStroke: [2, 8, 12],
+      highlight: [255, 230, 130], highlightText: [255, 242, 170],
+      title: [240, 252, 255], titleBg: [8, 22, 30],
+    },
+  },
+];
+
+const DEFAULT_THEME = 'abyss';
+const THEME_IDS = THEMES.map(function (th) { return th.id; });
+const THEME_MAP = {};
+THEMES.forEach(function (th) { THEME_MAP[th.id] = th; });
+
+function themeById(id) {
+  return THEME_MAP[id] || THEME_MAP[DEFAULT_THEME];
+}
+
+// 将主题的区域调色板写入 REGIONS（保留原始默认色，供缺省回退）
+function applyThemeRegions(theme) {
+  const th = typeof theme === 'string' ? themeById(theme) : (theme || themeById(DEFAULT_THEME));
+  for (const r of REGIONS) {
+    if (!r._baseColor) r._baseColor = r.color;
+    r.color = (th.regions && th.regions[r.id]) || r._baseColor;
+  }
+  return th;
+}
+
+// 原地刷新已有图谱数据中的颜色（切主题无需重建图谱结构）
+function recolorBrainData(data, theme) {
+  if (!data || data.notReady) return;
+  const th = typeof theme === 'string' ? themeById(theme) : (theme || themeById(DEFAULT_THEME));
+  const pick = function (id) { return (th.regions && th.regions[id]) || null; };
+  if (Array.isArray(data.regionStats)) {
+    for (const rs of data.regionStats) {
+      const c = pick(rs.id);
+      if (c) rs.color = c;
+    }
+  }
+  if (Array.isArray(data.nodes)) {
+    for (const n of data.nodes) {
+      const c = pick(n.region);
+      if (c) n.color = c;
+    }
+  }
+  if (Array.isArray(data.links)) {
+    for (const L of data.links) {
+      const a = data.nodes[L.s];
+      if (a && a.color) L.color = a.color;
+    }
+  }
+}
+// ============================================================================
 // 15_i18n.js  —  界面多语言（简体中文 / English / 日本語 / 한국어 / Español / Français / Deutsch / Русский）
 //   设置里可选界面语言（或自动跟随 Obsidian），切换后立即重绘所有面板与画布标签。
 // ============================================================================
@@ -288,6 +439,16 @@ const I18N = {
     'settings.language.name': '界面语言',
     'settings.language.desc': '选择插件界面语言，切换后立即生效',
     'settings.language.auto': '自动（跟随 Obsidian）',
+    'settings.theme.name': '配色方案',
+    'settings.theme.desc': '选择界面与 3D 神经图谱的配色主题，切换后立即生效',
+    'theme.abyss': '深空蓝',
+    'theme.aurora': '极光青',
+    'theme.nebula': '星云紫',
+    'theme.ember': '熔岩琥珀',
+    'theme.crimson': '赤焰红',
+    'theme.ice': '极地冰青',
+    'top.themeTitle': '切换配色方案（当前：{name}）',
+    'notice.theme': '配色方案已切换：{name}',
     'settings.pulseRate.name': '神经放电速度',
     'settings.pulseRate.desc': '每秒新生成的神经冲动数量（0 - 40）',
     'settings.pulseEnabled.name': '启用神经放电',
@@ -417,6 +578,16 @@ const I18N = {
     'settings.language.name': 'Interface language',
     'settings.language.desc': 'Choose the plugin UI language; changes apply immediately',
     'settings.language.auto': 'Auto (follow Obsidian)',
+    'settings.theme.name': 'Color theme',
+    'settings.theme.desc': 'Choose the color palette for the interface and the 3D neural map; changes apply immediately',
+    'theme.abyss': 'Deep Space Blue',
+    'theme.aurora': 'Aurora Teal',
+    'theme.nebula': 'Nebula Violet',
+    'theme.ember': 'Ember Amber',
+    'theme.crimson': 'Crimson Flare',
+    'theme.ice': 'Glacier Ice',
+    'top.themeTitle': 'Switch color theme (current: {name})',
+    'notice.theme': 'Color theme switched: {name}',
     'settings.pulseRate.name': 'Firing rate',
     'settings.pulseRate.desc': 'Number of new neural impulses generated per second (0–40)',
     'settings.pulseEnabled.name': 'Enable firing animation',
@@ -546,6 +717,16 @@ const I18N = {
     'settings.language.name': '表示言語',
     'settings.language.desc': 'プラグインの表示言語を選択します（即時反映）',
     'settings.language.auto': '自動（Obsidian に従う）',
+    'settings.theme.name': 'カラーテーマ',
+    'settings.theme.desc': 'インターフェースと 3D 神経マップの配色を選択します（即時反映）',
+    'theme.abyss': 'ディープスペースブルー',
+    'theme.aurora': 'オーロラティール',
+    'theme.nebula': 'ネビュラバイオレット',
+    'theme.ember': 'エンバーアンバー',
+    'theme.crimson': 'クリムゾンフレア',
+    'theme.ice': 'グレイシャーアイス',
+    'top.themeTitle': 'カラーテーマを切り替え（現在：{name}）',
+    'notice.theme': 'カラーテーマを変更しました：{name}',
     'settings.pulseRate.name': '発火速度',
     'settings.pulseRate.desc': '1 秒あたりに生成される神経インパルス数（0～40）',
     'settings.pulseEnabled.name': '発火アニメーションを有効化',
@@ -675,6 +856,16 @@ const I18N = {
     'settings.language.name': '인터페이스 언어',
     'settings.language.desc': '플러그인 UI 언어를 선택합니다. 변경 즉시 적용됩니다.',
     'settings.language.auto': '자동 (Obsidian 따르기)',
+    'settings.theme.name': '색상 테마',
+    'settings.theme.desc': '인터페이스와 3D 신경 지도의 색상 팔레트를 선택합니다. 변경 즉시 적용됩니다',
+    'theme.abyss': '딥 스페이스 블루',
+    'theme.aurora': '오로라 틸',
+    'theme.nebula': '네뷸라 바이올렛',
+    'theme.ember': '엠버 앰버',
+    'theme.crimson': '크림슨 플레어',
+    'theme.ice': '글레이셔 아이스',
+    'top.themeTitle': '색상 테마 전환 (현재: {name})',
+    'notice.theme': '색상 테마가 변경되었습니다: {name}',
     'settings.pulseRate.name': '발화 속도',
     'settings.pulseRate.desc': '초당 새로 생성되는 신경 충격 수 (0~40)',
     'settings.pulseEnabled.name': '발화 애니메이션 사용',
@@ -804,6 +995,16 @@ const I18N = {
     'settings.language.name': 'Idioma de la interfaz',
     'settings.language.desc': 'Elige el idioma de la interfaz del plugin; se aplica al instante',
     'settings.language.auto': 'Automático (seguir Obsidian)',
+    'settings.theme.name': 'Tema de color',
+    'settings.theme.desc': 'Elige la paleta de la interfaz y del mapa neuronal 3D; se aplica al instante',
+    'theme.abyss': 'Azul Espacio Profundo',
+    'theme.aurora': 'Verde Aurora',
+    'theme.nebula': 'Violeta Nebulosa',
+    'theme.ember': 'Ámbar Brasa',
+    'theme.crimson': 'Rojo Carmesí',
+    'theme.ice': 'Hielo Glaciar',
+    'top.themeTitle': 'Cambiar tema de color (actual: {name})',
+    'notice.theme': 'Tema de color cambiado: {name}',
     'settings.pulseRate.name': 'Velocidad de disparo',
     'settings.pulseRate.desc': 'Número de impulsos nerviosos nuevos por segundo (0–40)',
     'settings.pulseEnabled.name': 'Activar animación de disparo',
@@ -933,6 +1134,16 @@ const I18N = {
     'settings.language.name': 'Langue de l’interface',
     'settings.language.desc': 'Choisissez la langue de l’interface du plugin ; appliqué immédiatement',
     'settings.language.auto': 'Automatique (suivre Obsidian)',
+    'settings.theme.name': 'Thème de couleurs',
+    'settings.theme.desc': 'Choisissez la palette de l’interface et de la carte neuronale 3D ; appliquée immédiatement',
+    'theme.abyss': 'Bleu Espace Profond',
+    'theme.aurora': 'Sarcelle Aurore',
+    'theme.nebula': 'Violet Nébuleuse',
+    'theme.ember': 'Ambre Braise',
+    'theme.crimson': 'Rouge Carmin',
+    'theme.ice': 'Glace Polaire',
+    'top.themeTitle': 'Changer de thème (actuel : {name})',
+    'notice.theme': 'Thème appliqué : {name}',
     'settings.pulseRate.name': 'Fréquence de décharge',
     'settings.pulseRate.desc': 'Nombre de nouveaux influx nerveux par seconde (0–40)',
     'settings.pulseEnabled.name': 'Activer l’animation de décharge',
@@ -1062,6 +1273,16 @@ const I18N = {
     'settings.language.name': 'Oberflächensprache',
     'settings.language.desc': 'Sprache der Plugin-Oberfläche wählen; Änderungen wirken sofort',
     'settings.language.auto': 'Automatisch (Obsidian folgen)',
+    'settings.theme.name': 'Farbschema',
+    'settings.theme.desc': 'Farbpalette für Oberfläche und 3D-Nervenkarte wählen; Änderungen wirken sofort',
+    'theme.abyss': 'Tiefraumblau',
+    'theme.aurora': 'Polarlicht-Türkis',
+    'theme.nebula': 'Nebelviolett',
+    'theme.ember': 'Glutamber',
+    'theme.crimson': 'Karminrot',
+    'theme.ice': 'Gletschereis',
+    'top.themeTitle': 'Farbschema wechseln (aktuell: {name})',
+    'notice.theme': 'Farbschema gewechselt: {name}',
     'settings.pulseRate.name': 'Feuerungsrate',
     'settings.pulseRate.desc': 'Neue Nervenimpulse pro Sekunde (0–40)',
     'settings.pulseEnabled.name': 'Feuerungsanimation aktivieren',
@@ -1191,6 +1412,16 @@ const I18N = {
     'settings.language.name': 'Язык интерфейса',
     'settings.language.desc': 'Выберите язык интерфейса плагина; изменения применяются сразу',
     'settings.language.auto': 'Автоматически (как в Obsidian)',
+    'settings.theme.name': 'Цветовая схема',
+    'settings.theme.desc': 'Выберите палитру интерфейса и 3D-карты нейронов; применяется сразу',
+    'theme.abyss': 'Глубокий космос',
+    'theme.aurora': 'Полярное сияние',
+    'theme.nebula': 'Туманность',
+    'theme.ember': 'Янтарная лава',
+    'theme.crimson': 'Багровое пламя',
+    'theme.ice': 'Ледник',
+    'top.themeTitle': 'Сменить цветовую схему (сейчас: {name})',
+    'notice.theme': 'Цветовая схема изменена: {name}',
     'settings.pulseRate.name': 'Частота разрядов',
     'settings.pulseRate.desc': 'Число новых нервных импульсов в секунду (0–40)',
     'settings.pulseEnabled.name': 'Включить анимацию разрядов',
@@ -1678,6 +1909,7 @@ class BrainRenderer {
   constructor(container, opts) {
     this.container = container;
     this.opts = opts || {};
+    this.theme = themeById(this.opts.theme || DEFAULT_THEME);
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'nbg-canvas';
     container.appendChild(this.canvas);
@@ -2067,15 +2299,15 @@ class BrainRenderer {
   // 3D 全息脑壳：切片环 + 经线骨架 + 小脑椭球 + 脑干线框，全部走同一台 3D 相机
   paintBrain(ctx) {
     this._ensureBrainShell();
-    const sh = this.shell;
+    const sh = this.shell, th = this.theme.canvas;
     this._setCam();
     const outline = sh.outline, N = outline.length;
 
     // ---- 1) 切片：沿 z 方向按 θ 切出 9 层轮廓环（法线缩放 cosθ，z = D·sinθ） ----
     const sliceDefs = [-1.20, -0.86, -0.52, -0.18, 0, 0.18, 0.52, 0.86, 1.20];
     const slices = [];
-    for (const th of sliceDefs) {
-      const sc = Math.max(0.06, Math.cos(th)), z = sh.D * Math.sin(th);
+    for (const slTh of sliceDefs) {
+      const sc = Math.max(0.06, Math.cos(slTh)), z = sh.D * Math.sin(slTh);
       const proj = [];
       let zsum = 0;
       for (let i = 0; i < N; i++) {
@@ -2083,7 +2315,7 @@ class BrainRenderer {
         const q = this._projPoint(sh.cx + (p.x - sh.cx) * sc, sh.cy + (p.y - sh.cy) * sc, z);
         proj.push(q); zsum += q[2];
       }
-      slices.push({ th: th, zavg: zsum / N, proj: proj });
+      slices.push({ th: slTh, zavg: zsum / N, proj: proj });
     }
     slices.sort((a, b) => a.zavg - b.zavg); // 远 → 近
 
@@ -2098,7 +2330,7 @@ class BrainRenderer {
     for (const sl of slices) {
       tracePoly(ctx, sl.proj, true);
       const front = clamp((sl.zavg + 260) / 520, 0, 1);
-      ctx.fillStyle = 'rgba(10,26,52,' + (0.045 + 0.075 * front).toFixed(3) + ')';
+      ctx.fillStyle = rgba(th.fill, (0.045 + 0.075 * front).toFixed(3));
       ctx.fill();
     }
 
@@ -2110,8 +2342,8 @@ class BrainRenderer {
       const tmp = [];
       let zsum = 0;
       for (let k = 0; k <= RIB_STEPS; k++) {
-        const th = -1.42 + (2.84 * k) / RIB_STEPS;
-        const sc = Math.cos(th), z = sh.D * Math.sin(th);
+        const rTh = -1.42 + (2.84 * k) / RIB_STEPS;
+        const sc = Math.cos(rTh), z = sh.D * Math.sin(rTh);
         const q = this._projPoint(sh.cx + (p.x - sh.cx) * sc, sh.cy + (p.y - sh.cy) * sc, z);
         tmp.push(q); zsum += q[2];
       }
@@ -2121,9 +2353,9 @@ class BrainRenderer {
     }
     ctx.save();
     ctx.lineWidth = 0.85;
-    ctx.strokeStyle = 'rgba(105,160,250,0.10)';
+    ctx.strokeStyle = rgba(th.ribBack, 0.10);
     ctx.stroke(ribBack);
-    ctx.strokeStyle = 'rgba(132,186,255,0.185)';
+    ctx.strokeStyle = rgba(th.ribFront, 0.185);
     ctx.stroke(ribFront);
     ctx.restore();
 
@@ -2134,7 +2366,7 @@ class BrainRenderer {
       tracePoly(ctx, sl.proj, true);
       const front = clamp((sl.zavg + 280) / 560, 0, 1);
       const a = 0.09 + 0.24 * Math.pow(front, 1.5);
-      ctx.strokeStyle = 'rgba(120,176,255,' + a.toFixed(3) + ')';
+      ctx.strokeStyle = rgba(th.shell, a.toFixed(3));
       ctx.lineWidth = 0.8;
       ctx.stroke();
     }
@@ -2143,9 +2375,9 @@ class BrainRenderer {
       ctx.save();
       tracePoly(ctx, eq.proj, true);
       const front = clamp((eq.zavg + 280) / 560, 0, 1);
-      ctx.strokeStyle = 'rgba(140,198,255,' + (0.34 + 0.24 * front).toFixed(3) + ')';
+      ctx.strokeStyle = rgba(th.eq, (0.34 + 0.24 * front).toFixed(3));
       ctx.lineWidth = 1.7;
-      ctx.shadowColor = 'rgba(70,150,255,0.85)';
+      ctx.shadowColor = rgba(th.glow, 0.85);
       ctx.shadowBlur = 13;
       ctx.stroke();
       ctx.restore();
@@ -2174,7 +2406,7 @@ class BrainRenderer {
       }
     }
     ctx.save();
-    ctx.strokeStyle = 'rgba(120,175,255,0.28)';
+    ctx.strokeStyle = rgba(th.shell, 0.28);
     ctx.lineWidth = 0.85;
     ctx.stroke(ceP);
     ctx.restore();
@@ -2205,7 +2437,7 @@ class BrainRenderer {
       }
     }
     ctx.save();
-    ctx.strokeStyle = 'rgba(120,175,250,0.26)';
+    ctx.strokeStyle = rgba(th.shell, 0.26);
     ctx.lineWidth = 0.85;
     ctx.stroke(stP);
     ctx.restore();
@@ -2238,6 +2470,7 @@ class BrainRenderer {
   drawStatic() {
     if (!this.cssW || !this.cssH) return;
     const ctx = this.sctx, w = this.cssW, h = this.cssH, dpr = this.dpr, v = this.view;
+    const th = this.theme.canvas;
     const pw = this.staticCanvas.width, ph = this.staticCanvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, pw, ph);
@@ -2248,7 +2481,7 @@ class BrainRenderer {
       const sx = (rand01(i * 7349 + 11) * w);
       const sy = (rand01(i * 9187 + 29) * h);
       const a = 0.05 + rand01(i * 3323 + 7) * 0.13;
-      ctx.fillStyle = 'rgba(165,205,255,' + a.toFixed(3) + ')';
+      ctx.fillStyle = rgba(th.star, a.toFixed(3));
       ctx.fillRect(sx, sy, 1.4, 1.4);
     };
     for (let i = 0; i < 60; i++) star(i);
@@ -2273,6 +2506,7 @@ class BrainRenderer {
   // 3D 场景：投影 → 区域光晕 → 由远及近逐层绘制突触与神经元 → 区域标签
   paintScene3D(ctx) {
     const d = this.data;
+    const th = this.theme.canvas;
     this.projectAll();
 
     // 区域体积光晕（3D 投影后的位置）
@@ -2317,14 +2551,14 @@ class BrainRenderer {
         if (infer) {
           ctx.save();
           ctx.setLineDash([2, 4.5]);
-          ctx.strokeStyle = 'rgba(122,172,255,' + (0.20 * dim * fade).toFixed(3) + ')';
+          ctx.strokeStyle = rgba(th.infer, (0.20 * dim * fade).toFixed(3));
           ctx.lineWidth = 0.7;
           ctx.stroke(infer);
           ctx.restore();
         }
         const cross = mp.get('cross');
         if (cross) {
-          ctx.strokeStyle = 'rgba(150,190,255,' + (0.15 * dim * fade).toFixed(3) + ')';
+          ctx.strokeStyle = rgba(th.cross, (0.15 * dim * fade).toFixed(3));
           ctx.lineWidth = 0.8;
           ctx.stroke(cross);
         }
@@ -2393,6 +2627,7 @@ class BrainRenderer {
   paintRegionLabels3D(ctx) {
     if (!this.showLabels) return;
     const d = this.data;
+    const th = this.theme.canvas;
     if (!d || d.notReady) return;
     for (const rs of d.regionStats) {
       if (!rs.count) continue;
@@ -2432,7 +2667,7 @@ class BrainRenderer {
       const subText = i18nRegion(rs.id, 'name') + '  ·  ' + rs.count + ' ' + t('canvas.nodes');
       const w2 = ctx.measureText(subText).width;
       const pw = Math.max(w1, w2) + 20;
-      ctx.fillStyle = 'rgba(2,7,15,0.66)';
+      ctx.fillStyle = rgba(th.plate, 0.66);
       if (ctx.roundRect) {
         ctx.beginPath(); ctx.roundRect(lx - pw / 2, ly - 14, pw, 31, 6); ctx.fill();
       } else {
@@ -2442,7 +2677,7 @@ class BrainRenderer {
       // 主标题：英文大写（参考图风格）
       ctx.font = '800 13px ' + FONT_ZH;
       try { ctx.letterSpacing = '1.7px'; } catch (e) { /* ignore */ }
-      ctx.strokeStyle = 'rgba(1,4,10,0.92)';
+      ctx.strokeStyle = rgba(th.plateStroke, 0.92);
       ctx.lineWidth = 3.4;
       ctx.strokeText(en1, lx, ly);
       ctx.fillStyle = rgba(rs.color, 0.98 * depth);
@@ -2697,7 +2932,7 @@ class BrainRenderer {
     // 搜索命中光环
     if (this.searchActive) {
       ctx.lineWidth = 1.3;
-      ctx.strokeStyle = 'rgba(255,224,102,0.85)';
+      ctx.strokeStyle = rgba(this.theme.canvas.highlight, 0.85);
       for (const id of this.searchHits) {
         const nd = d.nodes[id];
         if (!nd) continue;
@@ -2707,7 +2942,7 @@ class BrainRenderer {
       if (this.view.s > 0.55) {
         for (const id of (this._searchLabelIds || [])) {
           const nd = d.nodes[id];
-          if (nd) this._label(ctx, nd.title, nd.px, nd.py - nd.r * (nd.pk || 1) - 7, 'rgba(255,232,140,0.96)', 'rgba(8,14,26,0.78)');
+          if (nd) this._label(ctx, nd.title, nd.px, nd.py - nd.r * (nd.pk || 1) - 7, rgba(this.theme.canvas.highlightText, 0.96), rgba(this.theme.canvas.plate, 0.78));
         }
       }
     }
@@ -2728,7 +2963,7 @@ class BrainRenderer {
         ctx.strokeStyle = rgba(nd.color || '#8fd0ff', 0.95);
         ctx.beginPath(); ctx.arc(nd.px, nd.py, (vr + 10.5) * pulse, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
-        this._label(ctx, nd.title, nd.px, nd.py - vr - 15, 'rgba(240,248,255,0.98)', 'rgba(8,14,26,0.82)', true);
+        this._label(ctx, nd.title, nd.px, nd.py - vr - 15, rgba(this.theme.canvas.title, 0.98), rgba(this.theme.canvas.titleBg, 0.82), true);
       }
     }
     // 仅悬停（未选中）时显示光圈
@@ -2786,9 +3021,10 @@ class BrainRenderer {
         w * 0.5 * dpr, h * 0.46 * dpr, 30 * dpr,
         w * 0.5 * dpr, h * 0.5 * dpr, Math.max(w, h) * 0.72 * dpr
       );
-      g.addColorStop(0, '#081423');
-      g.addColorStop(0.55, '#040c18');
-      g.addColorStop(1, '#01040a');
+      const bg = this.theme.canvas.bg;
+      g.addColorStop(0, bg[0]);
+      g.addColorStop(0.55, bg[1]);
+      g.addColorStop(1, bg[2]);
       this._bgGrad = g;
     }
     ctx.fillStyle = this._bgGrad;
@@ -2811,6 +3047,16 @@ class BrainRenderer {
   }
 
   refreshLabels() {
+    this._staticDirty = true;
+  }
+
+  // 切换配色主题：重建发光精灵与背景渐变，并在下一帧重绘静态层
+  setTheme(id) {
+    const th = themeById(id);
+    if (this.theme && this.theme.id === th.id) return;
+    this.theme = th;
+    this.sprites = null;
+    this._bgGrad = null;
     this._staticDirty = true;
   }
 
@@ -2888,8 +3134,9 @@ class BrainView extends ItemView {
   // ------------------------------------------------------------------ 骨架
   _buildShell() {
     const vaultName = (this.app.vault.getName && this.app.vault.getName()) || 'Vault';
+    const themeId = themeById(this.plugin.settings.theme || DEFAULT_THEME).id;
     this.contentEl.innerHTML =
-      '<div class="nbg-shell">' +
+      '<div class="nbg-shell" data-nbg-theme="' + esc(themeId) + '">' +
         '<header class="nbg-top">' +
           '<div class="nbg-brand">' +
             '<span class="nbg-live"></span>' +
@@ -2905,6 +3152,9 @@ class BrainView extends ItemView {
             '<button class="nbg-btn" data-act="fit" title="' + esc(t('top.fitTitle')) + '">' + esc(t('top.fit')) + '</button>' +
             '<button class="nbg-btn' + (this.plugin.settings.pulseEnabled ? ' nbg-btn-on' : '') + '" data-act="pulse" title="' + esc(t('top.pulseTitle')) + '">' + esc(t('top.pulse')) + '</button>' +
             '<button class="nbg-btn" data-act="rescan" title="' + esc(t('top.rescanTitle')) + '">' + esc(t('top.rescan')) + '</button>' +
+            '<button class="nbg-btn nbg-btn-icon" data-act="theme" title="' + esc(t('top.themeTitle', { name: t('theme.' + themeId) })) + '" aria-label="' + esc(t('settings.theme.name')) + '">' +
+              '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-1.8 0-.9-.6-1.4-.6-2.2 0-.8.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.8-4-8.6-9-8.6z"/><circle cx="7.8" cy="11.2" r="1"/><circle cx="10.4" cy="7.4" r="1"/><circle cx="14.8" cy="7.6" r="1"/></svg>' +
+            '</button>' +
           '</div>' +
         '</header>' +
         '<div class="nbg-body">' +
@@ -2918,6 +3168,7 @@ class BrainView extends ItemView {
         '</div>' +
       '</div>';
 
+    this._shell = this.contentEl.querySelector('.nbg-shell');
     this._leftEl = this.contentEl.querySelector('.nbg-left');
     this._rightEl = this.contentEl.querySelector('.nbg-right');
     this._stage = this.contentEl.querySelector('.nbg-stage');
@@ -2940,6 +3191,14 @@ class BrainView extends ItemView {
       } else if (act === 'rescan') {
         this.rebuild(true);
         new Notice(t('notice.rescanned'));
+      } else if (act === 'theme') {
+        const cur = themeById(this.plugin.settings.theme || DEFAULT_THEME).id;
+        const idx = THEME_IDS.indexOf(cur);
+        const next = THEME_IDS[(idx + 1) % THEME_IDS.length];
+        this.plugin.settings.theme = next;
+        this.plugin.saveData(this.plugin.settings);
+        this.plugin.applyTheme();
+        new Notice(t('notice.theme', { name: t('theme.' + next) }));
       }
     });
 
@@ -3021,6 +3280,12 @@ class BrainView extends ItemView {
       if (pulse) { pulse.textContent = t('top.pulse'); pulse.title = t('top.pulseTitle'); }
       const rescan = top.querySelector('[data-act="rescan"]');
       if (rescan) { rescan.textContent = t('top.rescan'); rescan.title = t('top.rescanTitle'); }
+      const themeBtn = top.querySelector('[data-act="theme"]');
+      if (themeBtn) {
+        const tid = themeById(this.plugin.settings.theme || DEFAULT_THEME).id;
+        themeBtn.title = t('top.themeTitle', { name: t('theme.' + tid) });
+        themeBtn.setAttribute('aria-label', t('settings.theme.name'));
+      }
     }
     const hint = this.contentEl.querySelector('.nbg-hint');
     if (hint) hint.textContent = t('stage.hint');
@@ -3041,9 +3306,25 @@ class BrainView extends ItemView {
     }
   }
 
+  // 切换配色方案后：更新 CSS 主题属性、数据颜色、发光精灵与两侧面板
+  applyTheme() {
+    const th = applyThemeRegions(themeById(this.plugin.settings.theme || DEFAULT_THEME));
+    if (this._shell) this._shell.setAttribute('data-nbg-theme', th.id);
+    if (this.data && !this.data.notReady) recolorBrainData(this.data, th);
+    if (this.renderer && this.renderer.setTheme) this.renderer.setTheme(th.id);
+    if (this._tipEl) this._tipEl.hidden = true;
+    const themeBtn = this.contentEl.querySelector('[data-act="theme"]');
+    if (themeBtn) themeBtn.title = t('top.themeTitle', { name: t('theme.' + th.id) });
+    if (this.data && !this.data.notReady) {
+      this._renderLeft();
+      this._renderRight();
+    }
+  }
+
   _mountRenderer() {
     const self = this;
     this.renderer = new BrainRenderer(this._stage, {
+      theme: this.plugin.settings.theme || DEFAULT_THEME,
       onHover: function (node, e) { self._showTip(node, e); },
       onHoverMove: function (e) { self._moveTip(e); },
       onSelectNode: function (node) {
@@ -3095,6 +3376,7 @@ class BrainView extends ItemView {
       this._leftEl.innerHTML = '<div class="nbg-card"><div class="nbg-ct"><span>' + esc(t('indexing.title')) + '</span></div><div class="nbg-footnote">' + esc(t('indexing.footnote')) + '</div></div>';
       return;
     }
+    applyThemeRegions(themeById(this.plugin.settings.theme || DEFAULT_THEME));
     layoutBrain(d);
     this.data = d;
     this._resolvedCount = Object.keys((this.app.metadataCache || {}).resolvedLinks || {}).length;
@@ -3499,6 +3781,20 @@ class BrainSettingTab extends PluginSettingTab {
         });
       });
 
+    // ---------------- 配色方案 ----------------
+    new Setting(c)
+      .setName(t('settings.theme.name'))
+      .setDesc(t('settings.theme.desc'))
+      .addDropdown((d) => {
+        for (const id of THEME_IDS) d.addOption(id, t('theme.' + id));
+        d.setValue(themeById(this.plugin.settings.theme).id);
+        d.onChange(async (v) => {
+          this.plugin.settings.theme = v;
+          await this.plugin.saveSettings();
+          this.plugin.applyTheme();
+        });
+      });
+
     new Setting(c)
       .setName(t('settings.pulseRate.name'))
       .setDesc(t('settings.pulseRate.desc'))
@@ -3594,6 +3890,7 @@ class BrainSettingTab extends PluginSettingTab {
 class NeuralBrainPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
+    applyThemeRegions(themeById(this.settings.theme || DEFAULT_THEME));
     setLocale(this.settings.language || 'auto');
     this._register(); // 供视图调用
     this._commandIds = [];
@@ -3659,6 +3956,15 @@ class NeuralBrainPlugin extends Plugin {
     }
   }
 
+  // 配色切换：同步 REGIONS 调色板并刷新所有已打开视图
+  applyTheme() {
+    const th = applyThemeRegions(themeById(this.settings.theme || DEFAULT_THEME));
+    for (const v of this.getBrainViews()) {
+      if (typeof v.applyTheme === 'function') v.applyTheme();
+    }
+    return th;
+  }
+
   onunload() {
     // Obsidian 会自动回收 registerView 注册的视图
   }
@@ -3667,6 +3973,7 @@ class NeuralBrainPlugin extends Plugin {
     const loaded = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
     if (this.settings.autoOpen == null) this.settings.autoOpen = true;
+    if (!THEME_MAP[this.settings.theme]) this.settings.theme = DEFAULT_THEME;
   }
 
   async saveSettings() {

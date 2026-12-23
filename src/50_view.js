@@ -56,8 +56,9 @@ class BrainView extends ItemView {
   // ------------------------------------------------------------------ 骨架
   _buildShell() {
     const vaultName = (this.app.vault.getName && this.app.vault.getName()) || 'Vault';
+    const themeId = themeById(this.plugin.settings.theme || DEFAULT_THEME).id;
     this.contentEl.innerHTML =
-      '<div class="nbg-shell">' +
+      '<div class="nbg-shell" data-nbg-theme="' + esc(themeId) + '">' +
         '<header class="nbg-top">' +
           '<div class="nbg-brand">' +
             '<span class="nbg-live"></span>' +
@@ -73,6 +74,9 @@ class BrainView extends ItemView {
             '<button class="nbg-btn" data-act="fit" title="' + esc(t('top.fitTitle')) + '">' + esc(t('top.fit')) + '</button>' +
             '<button class="nbg-btn' + (this.plugin.settings.pulseEnabled ? ' nbg-btn-on' : '') + '" data-act="pulse" title="' + esc(t('top.pulseTitle')) + '">' + esc(t('top.pulse')) + '</button>' +
             '<button class="nbg-btn" data-act="rescan" title="' + esc(t('top.rescanTitle')) + '">' + esc(t('top.rescan')) + '</button>' +
+            '<button class="nbg-btn nbg-btn-icon" data-act="theme" title="' + esc(t('top.themeTitle', { name: t('theme.' + themeId) })) + '" aria-label="' + esc(t('settings.theme.name')) + '">' +
+              '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-1.8 0-.9-.6-1.4-.6-2.2 0-.8.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.8-4-8.6-9-8.6z"/><circle cx="7.8" cy="11.2" r="1"/><circle cx="10.4" cy="7.4" r="1"/><circle cx="14.8" cy="7.6" r="1"/></svg>' +
+            '</button>' +
           '</div>' +
         '</header>' +
         '<div class="nbg-body">' +
@@ -86,6 +90,7 @@ class BrainView extends ItemView {
         '</div>' +
       '</div>';
 
+    this._shell = this.contentEl.querySelector('.nbg-shell');
     this._leftEl = this.contentEl.querySelector('.nbg-left');
     this._rightEl = this.contentEl.querySelector('.nbg-right');
     this._stage = this.contentEl.querySelector('.nbg-stage');
@@ -108,6 +113,14 @@ class BrainView extends ItemView {
       } else if (act === 'rescan') {
         this.rebuild(true);
         new Notice(t('notice.rescanned'));
+      } else if (act === 'theme') {
+        const cur = themeById(this.plugin.settings.theme || DEFAULT_THEME).id;
+        const idx = THEME_IDS.indexOf(cur);
+        const next = THEME_IDS[(idx + 1) % THEME_IDS.length];
+        this.plugin.settings.theme = next;
+        this.plugin.saveData(this.plugin.settings);
+        this.plugin.applyTheme();
+        new Notice(t('notice.theme', { name: t('theme.' + next) }));
       }
     });
 
@@ -189,6 +202,12 @@ class BrainView extends ItemView {
       if (pulse) { pulse.textContent = t('top.pulse'); pulse.title = t('top.pulseTitle'); }
       const rescan = top.querySelector('[data-act="rescan"]');
       if (rescan) { rescan.textContent = t('top.rescan'); rescan.title = t('top.rescanTitle'); }
+      const themeBtn = top.querySelector('[data-act="theme"]');
+      if (themeBtn) {
+        const tid = themeById(this.plugin.settings.theme || DEFAULT_THEME).id;
+        themeBtn.title = t('top.themeTitle', { name: t('theme.' + tid) });
+        themeBtn.setAttribute('aria-label', t('settings.theme.name'));
+      }
     }
     const hint = this.contentEl.querySelector('.nbg-hint');
     if (hint) hint.textContent = t('stage.hint');
@@ -209,9 +228,25 @@ class BrainView extends ItemView {
     }
   }
 
+  // 切换配色方案后：更新 CSS 主题属性、数据颜色、发光精灵与两侧面板
+  applyTheme() {
+    const th = applyThemeRegions(themeById(this.plugin.settings.theme || DEFAULT_THEME));
+    if (this._shell) this._shell.setAttribute('data-nbg-theme', th.id);
+    if (this.data && !this.data.notReady) recolorBrainData(this.data, th);
+    if (this.renderer && this.renderer.setTheme) this.renderer.setTheme(th.id);
+    if (this._tipEl) this._tipEl.hidden = true;
+    const themeBtn = this.contentEl.querySelector('[data-act="theme"]');
+    if (themeBtn) themeBtn.title = t('top.themeTitle', { name: t('theme.' + th.id) });
+    if (this.data && !this.data.notReady) {
+      this._renderLeft();
+      this._renderRight();
+    }
+  }
+
   _mountRenderer() {
     const self = this;
     this.renderer = new BrainRenderer(this._stage, {
+      theme: this.plugin.settings.theme || DEFAULT_THEME,
       onHover: function (node, e) { self._showTip(node, e); },
       onHoverMove: function (e) { self._moveTip(e); },
       onSelectNode: function (node) {
@@ -263,6 +298,7 @@ class BrainView extends ItemView {
       this._leftEl.innerHTML = '<div class="nbg-card"><div class="nbg-ct"><span>' + esc(t('indexing.title')) + '</span></div><div class="nbg-footnote">' + esc(t('indexing.footnote')) + '</div></div>';
       return;
     }
+    applyThemeRegions(themeById(this.plugin.settings.theme || DEFAULT_THEME));
     layoutBrain(d);
     this.data = d;
     this._resolvedCount = Object.keys((this.app.metadataCache || {}).resolvedLinks || {}).length;

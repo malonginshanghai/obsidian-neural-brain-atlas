@@ -16,6 +16,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 - **Left panel — vault vitals** — notes, synapses, tags, average connections, isolated neurons, link coverage, live firing telemetry, region distribution with counts, top tags.
 - **Right panel — insights & details** — top hubs, recently updated notes, network topology; click any neuron or region to inspect inbound/outbound/co-activation synapses, tags, word count and jump straight to the note.
 - **8 interface languages** — 简体中文, English, 日本語, 한국어, Español, Français, Deutsch and Русский. Pick a language in settings or follow Obsidian's language automatically; switching applies instantly to panels, tooltips, notifications, commands and 3D canvas labels.
+- **6 color themes** — Deep Space Blue (default), Aurora Teal, Nebula Violet, Ember Amber, Crimson Flare and Glacier Ice. Each theme recolors the interface, 3D brain shell, neuron glow, region palette and panels. Pick one in settings or click the palette icon in the top bar to cycle themes live.
 - **Search, filter, live rebuild** — search notes or tags to highlight matches; click a region to focus it; the atlas rebuilds incrementally about a second after your vault changes.
 
 ![Rotated 3D view](docs/screenshots/rotated-3d.jpg)
@@ -33,6 +34,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 | Click a region row (left) | Region profile |
 | `全览` button | Reset 3D camera and fit the whole brain |
 | `放电` button | Toggle firing animation |
+| Palette icon (top bar) | Cycle through the 6 color themes |
 | Search box | Highlight matching notes/tags, `Enter` selects the best match |
 
 ![Node detail](docs/screenshots/node-detail.jpg)
@@ -49,6 +51,7 @@ Neural Brain Atlas maps every note in your vault to a functional brain region, p
 ## Settings
 
 - **Interface language** — Auto (follow Obsidian), 简体中文, English, 日本語, 한국어, Español, Français, Deutsch, Русский
+- **Color theme** — Deep Space Blue, Aurora Teal, Nebula Violet, Ember Amber, Crimson Flare, Glacier Ice
 - **Firing rate** (0–40 pulses per second)
 - **Enable firing animation**
 - **Show region labels**
@@ -91,6 +94,7 @@ node tools/build-demo.js "$(pwd)/demo/sample-vault"   # build offline fixture
 /usr/local/bin/python3 tools/screenshot.py      # offline visual check
 /usr/local/bin/python3 tools/interact_test.py   # interaction regression
 /usr/local/bin/python3 tools/i18n_test.py       # language switching regression (all 8 locales)
+/usr/local/bin/python3 tools/theme_test.py      # color theme regression (all 6 themes)
 ```
 
 ## License

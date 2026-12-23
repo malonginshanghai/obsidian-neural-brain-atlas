@@ -14,8 +14,50 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  background: #050a14;
-  color: #dbe7f7;
+
+  /* ---- 配色方案变量（默认：abyss 深空蓝；其余主题见下方覆盖块） ---- */
+  --nbg-bg: #050a14;
+  --nbg-stage-bg: #050b16;
+  --nbg-fg: #dbe7f7;
+  --nbg-fg-strong: #eaf3ff;
+  --nbg-fg-body: #b8d0ec;
+  --nbg-fg-sub: #8fb0d8;
+  --nbg-fg-dim: #7f9dc4;
+  --nbg-fg-faint: #6f8db4;
+  --nbg-accent-text: #7fb2ef;
+  --nbg-accent: 110,160,255;
+  --nbg-accent-hi: 120,190,255;
+  --nbg-soft: 100,150,235;
+  --nbg-glow: 60,140,255;
+  --nbg-muted: 126,170,240;
+  --nbg-panel-a: 14,25,46;
+  --nbg-panel-b: 10,19,36;
+  --nbg-panel-deep: 8,16,31;
+  --nbg-top-a: 10,18,34;
+  --nbg-top-b: 7,13,25;
+  --nbg-input: 15,27,48;
+  --nbg-input-hi: 17,32,56;
+  --nbg-btn-bg: 20,36,62;
+  --nbg-btn-hover: 40,72,122;
+  --nbg-on-a: 44,112,205;
+  --nbg-on-b: 24,70,142;
+  --nbg-chip: 24,44,76;
+  --nbg-hover: 70,120,200;
+  --nbg-track: 70,110,170;
+  --nbg-live: 70,240,170;
+  --nbg-live-rgb: 93,240,176;
+  --nbg-live-text: #5df0b0;
+  --nbg-highlight: 255,224,102;
+  --nbg-primary-a: #3182e4;
+  --nbg-primary-b: #1f5cb3;
+  --nbg-primary-ah: #3f91f2;
+  --nbg-primary-bh: #2468c4;
+  --nbg-bar-a: #2f7fe0;
+  --nbg-bar-b: #4fd1c5;
+  --nbg-bar-c: #7c9cff;
+  --nbg-bar-glow: 80,170,255;
+  background: var(--nbg-bg);
+  color: var(--nbg-fg);
   font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
   font-size: 12px;
   line-height: 1.45;
@@ -55,7 +97,7 @@
   animation: nbgPulse 2.4s ease-in-out infinite;
 }
 .nbg-brand-t {
-  font-size: 15px; font-weight: 700; letter-spacing: 0.07em; color: #e9f2ff;
+  font-size: 15px; font-weight: 700; letter-spacing: 0.07em; color: var(--nbg-fg-strong);
   text-shadow: 0 0 18px rgba(80, 160, 255, 0.45);
   white-space: nowrap;
 }
@@ -78,7 +120,7 @@
   background: rgba(15, 27, 48, 0.82);
   border: 1px solid rgba(110, 160, 255, 0.18);
   border-radius: 7px;
-  color: #dce9fc; font-size: 12px; font-family: inherit;
+  color: var(--nbg-fg-strong); font-size: 12px; font-family: inherit;
   outline: none; box-shadow: none;
   transition: border-color 0.18s, box-shadow 0.18s;
 }
@@ -96,7 +138,7 @@
 .nbg-shell button.nbg-btn {
   background: rgba(20, 36, 62, 0.72);
   border: 1px solid rgba(110, 165, 255, 0.22);
-  color: #bdd5f4;
+  color: var(--nbg-fg-body);
   font-size: 11.5px;
   padding: 5px 11px;
   border-radius: 6px;
@@ -112,18 +154,18 @@
 }
 .nbg-shell button.nbg-btn.nbg-btn-on {
   background: linear-gradient(180deg, rgba(44, 112, 205, 0.8), rgba(24, 70, 142, 0.85));
-  color: #ecf5ff;
+  color: var(--nbg-fg-strong);
   border-color: rgba(96, 182, 255, 0.65);
   box-shadow: 0 0 12px rgba(56, 145, 255, 0.35);
 }
 .nbg-shell button.nbg-btn.nbg-btn-primary {
-  background: linear-gradient(180deg, #3182e4, #1f5cb3);
+  background: linear-gradient(180deg, var(--nbg-primary-a), var(--nbg-primary-b));
   color: #ffffff;
   border-color: rgba(120, 190, 255, 0.6);
   box-shadow: 0 2px 10px rgba(30, 100, 200, 0.4);
 }
 .nbg-shell button.nbg-btn.nbg-btn-primary:hover {
-  background: linear-gradient(180deg, #3f91f2, #2468c4);
+  background: linear-gradient(180deg, var(--nbg-primary-ah), var(--nbg-primary-bh));
 }
 
 /* ---------------------------------------------------------------- 主体布局 */
@@ -143,7 +185,7 @@
 
 .nbg-stage {
   flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden;
-  background: #050b16;
+  background: var(--nbg-stage-bg);
 }
 .nbg-canvas {
   position: absolute; inset: 0; left: 0; top: 0;
@@ -180,7 +222,7 @@
 .nbg-ct {
   display: flex; justify-content: space-between; align-items: center;
   font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
-  color: #8fb0d8; margin-bottom: 9px;
+  color: var(--nbg-fg-sub); margin-bottom: 9px;
 }
 .nbg-ct em {
   font-style: normal; font-size: 9px; letter-spacing: 0.14em;
@@ -198,13 +240,13 @@
   min-width: 0;
 }
 .nbg-kpi b {
-  display: block; font-size: 16px; font-weight: 700; color: #eaf3ff;
+  display: block; font-size: 16px; font-weight: 700; color: var(--nbg-fg-strong);
   line-height: 1.15; letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .nbg-kpi span {
-  display: block; font-size: 9.5px; color: #7f9dc4; margin-top: 3px;
+  display: block; font-size: 9.5px; color: var(--nbg-fg-dim); margin-top: 3px;
   white-space: nowrap; letter-spacing: 0.01em;
 }
 .nbg-bar {
@@ -213,25 +255,25 @@
 }
 .nbg-bar i {
   display: block; height: 100%; border-radius: 2px;
-  background: linear-gradient(90deg, #2f7fe0, #4fd1c5 55%, #7c9cff);
+  background: linear-gradient(90deg, var(--nbg-bar-a), var(--nbg-bar-b) 55%, var(--nbg-bar-c));
   box-shadow: 0 0 8px rgba(80, 170, 255, 0.55);
   transition: width 0.6s ease;
 }
-.nbg-footnote { margin-top: 7px; font-size: 10px; color: #6f8db4; line-height: 1.5; }
+.nbg-footnote { margin-top: 7px; font-size: 10px; color: var(--nbg-fg-faint); line-height: 1.5; }
 
 .nbg-live-tag {
-  font-size: 8.5px; letter-spacing: 0.16em; color: #5df0b0;
+  font-size: 8.5px; letter-spacing: 0.16em; color: var(--nbg-live-text);
   border: 1px solid rgba(93, 240, 176, 0.4); border-radius: 4px;
   padding: 0.5px 5px; font-weight: 600;
   animation: nbgBlink 2s ease-in-out infinite;
 }
 .nbg-mrow {
   display: flex; justify-content: space-between; align-items: baseline;
-  padding: 4px 0; font-size: 11.5px; color: #9db8d8;
+  padding: 4px 0; font-size: 11.5px; color: var(--nbg-fg-body);
   border-bottom: 1px dashed rgba(100, 140, 200, 0.1);
 }
 .nbg-mrow:last-child { border-bottom: none; }
-.nbg-mrow b { color: #e8f2ff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nbg-mrow b { color: var(--nbg-fg-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- 脑区列表 */
 .nbg-regions { display: flex; flex-direction: column; gap: 2px; }
@@ -249,7 +291,7 @@
 }
 .nbg-rdot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
 .nbg-rname {
-  font-size: 12px; color: #dbe9fb; font-weight: 600;
+  font-size: 12px; color: var(--nbg-fg-strong); font-weight: 600;
   flex: 0 1 auto; min-width: 0; max-width: 68%;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -258,7 +300,7 @@
   flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .nbg-rcount {
-  font-size: 11.5px; color: #cfe0f5; font-weight: 600;
+  font-size: 11.5px; color: var(--nbg-fg-body); font-weight: 600;
   font-variant-numeric: tabular-nums; flex: 0 0 auto;
 }
 .nbg-rbar {
@@ -273,41 +315,41 @@
 .nbg-shell button.nbg-chip {
   background: rgba(24, 44, 76, 0.6);
   border: 1px solid rgba(110, 160, 255, 0.16);
-  border-radius: 5px; color: #a9c6ea; font-size: 10px;
+  border-radius: 5px; color: var(--nbg-fg-body); font-size: 10px;
   padding: 2.5px 6px; cursor: pointer; line-height: 1.4;
   transition: border-color 0.15s, color 0.15s;
 }
-.nbg-shell button.nbg-chip:hover { border-color: rgba(120, 185, 255, 0.5); color: #eaf4ff; }
-.nbg-chip em { font-style: normal; margin-left: 4px; color: #6d8fbb; font-size: 9px; }
+.nbg-shell button.nbg-chip:hover { border-color: rgba(120, 185, 255, 0.5); color: var(--nbg-fg-strong); }
+.nbg-chip em { font-style: normal; margin-left: 4px; color: var(--nbg-fg-faint); font-size: 9px; }
 .nbg-tag {
-  display: inline-block; font-size: 10px; color: #9fc2ee;
+  display: inline-block; font-size: 10px; color: var(--nbg-fg-body);
   background: rgba(24, 44, 76, 0.55);
   border: 1px solid rgba(110, 160, 255, 0.14);
   border-radius: 5px; padding: 2px 6px; line-height: 1.4;
 }
-.nbg-tag em { font-style: normal; margin-left: 4px; color: #6f92c0; font-size: 9px; }
+.nbg-tag em { font-style: normal; margin-left: 4px; color: var(--nbg-fg-faint); font-size: 9px; }
 
 /* ---------------------------------------------------------------- 右侧详情 */
 .nbg-dhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
 .nbg-shell button.nbg-linkbtn {
-  background: none; border: none; color: #7fb2ef; font-size: 11.5px;
+  background: none; border: none; color: var(--nbg-accent-text); font-size: 11.5px;
   padding: 2px 3px; cursor: pointer; line-height: 1.4;
 }
-.nbg-shell button.nbg-linkbtn:hover { color: #d2e6ff; }
+.nbg-shell button.nbg-linkbtn:hover { color: var(--nbg-fg-strong); }
 .nbg-badge {
   display: inline-flex; align-items: center; gap: 4px;
-  font-size: 9.5px; letter-spacing: 0.03em; color: var(--c, #7c9cff);
-  border: 1px solid var(--c, #7c9cff); border-radius: 5px;
+  font-size: 9.5px; letter-spacing: 0.03em; color: var(--c, var(--nbg-bar-c));
+  border: 1px solid var(--c, var(--nbg-bar-c)); border-radius: 5px;
   padding: 2px 7px; background: rgba(10, 18, 34, 0.7);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62%;
 }
 .nbg-badge i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; display: inline-block; }
 .nbg-dtitle {
-  font-size: 17px; line-height: 1.35; color: #f0f6ff; margin: 2px 0 4px;
+  font-size: 17px; line-height: 1.35; color: var(--nbg-fg-strong); margin: 2px 0 4px;
   font-weight: 700; word-break: break-word; letter-spacing: 0.01em;
 }
 .nbg-dpath {
-  font-size: 10px; color: #6f8db4; word-break: break-all; line-height: 1.45;
+  font-size: 10px; color: var(--nbg-fg-faint); word-break: break-all; line-height: 1.45;
   margin-bottom: 10px;
 }
 .nbg-dm { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 9px; }
@@ -317,18 +359,18 @@
   border-radius: 7px; padding: 6px 1px 5px; text-align: center; min-width: 0;
 }
 .nbg-dm b {
-  display: block; font-size: 14px; color: #eaf3ff; font-weight: 700;
+  display: block; font-size: 14px; color: var(--nbg-fg-strong); font-weight: 700;
   line-height: 1.2; font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.nbg-dm span { display: block; font-size: 9px; color: #7f9dc4; margin-top: 2px; }
+.nbg-dm span { display: block; font-size: 9px; color: var(--nbg-fg-dim); margin-top: 2px; }
 .nbg-drole {
   display: inline-block; font-size: 10.5px; border: 1px solid;
   border-radius: 5px; padding: 3px 7px; margin-bottom: 8px;
   background: rgba(10, 20, 36, 0.5); line-height: 1.4;
 }
-.nbg-dmeta { font-size: 10.5px; color: #8ba8cc; margin-bottom: 6px; line-height: 1.6; }
-.nbg-rdesc { font-size: 11.5px; line-height: 1.7; color: #a9c2e0; margin: 4px 0 10px; }
+.nbg-dmeta { font-size: 10.5px; color: var(--nbg-fg-sub); margin-bottom: 6px; line-height: 1.6; }
+.nbg-rdesc { font-size: 11.5px; line-height: 1.7; color: var(--nbg-fg-body); margin: 4px 0 10px; }
 .nbg-actions2 { display: flex; gap: 6px; margin-top: 10px; }
 .nbg-actions2 .nbg-btn { flex: 1 1 0; text-align: center; }
 
@@ -344,15 +386,15 @@
   display: flex; align-items: center; gap: 6px; width: 100%;
   background: none; border: none; border-radius: 5px;
   padding: 4px 5px; cursor: pointer; text-align: left;
-  color: #b8d0ec; font-size: 11px; line-height: 1.4;
+  color: var(--nbg-fg-body); font-size: 11px; line-height: 1.4;
   transition: background 0.13s, color 0.13s;
 }
 .nbg-shell button.nbg-conn:hover { background: rgba(70, 120, 200, 0.15); color: #ffffff; }
 .nbg-conn i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; display: inline-block; }
 .nbg-conname { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nbg-conn em { font-style: normal; font-size: 9.5px; color: #6d8cba; flex: 0 0 auto; }
-.nbg-conn em.nbg-contag { max-width: 82px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6183ad; }
-.nbg-empty { font-size: 10.5px; color: #5f7a9e; padding: 6px 4px; }
+.nbg-conn em { font-style: normal; font-size: 9.5px; color: var(--nbg-fg-faint); flex: 0 0 auto; }
+.nbg-conn em.nbg-contag { max-width: 82px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nbg-fg-faint); }
+.nbg-empty { font-size: 10.5px; color: var(--nbg-fg-faint); padding: 6px 4px; }
 
 /* 总览 */
 .nbg-hubs { display: flex; flex-direction: column; gap: 1px; }
@@ -360,28 +402,28 @@
   display: flex; align-items: center; gap: 6px; width: 100%;
   background: none; border: none; border-radius: 6px;
   padding: 5px 4px; cursor: pointer; text-align: left;
-  color: #c3d8f2; font-size: 11.5px; line-height: 1.4;
+  color: var(--nbg-fg-body); font-size: 11.5px; line-height: 1.4;
   transition: background 0.13s, color 0.13s;
 }
 .nbg-shell button.nbg-item:hover { background: rgba(70, 120, 200, 0.15); color: #ffffff; }
 .nbg-rank {
-  font-size: 9px; color: #5f7fa8; width: 15px; flex: 0 0 15px;
+  font-size: 9px; color: var(--nbg-fg-faint); width: 15px; flex: 0 0 15px;
   font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
 }
 .nbg-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; display: inline-block; }
 .nbg-itemname { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nbg-itemdeg {
-  font-size: 10px; color: #86aede; font-variant-numeric: tabular-nums;
+  font-size: 10px; color: var(--nbg-accent-text); font-variant-numeric: tabular-nums;
   background: rgba(40, 70, 120, 0.5); border-radius: 4px; padding: 1px 5px; flex: 0 0 auto;
 }
-.nbg-itemtime { font-size: 9.5px; color: #6f8db4; white-space: nowrap; flex: 0 0 auto; }
+.nbg-itemtime { font-size: 9.5px; color: var(--nbg-fg-faint); white-space: nowrap; flex: 0 0 auto; }
 
-.nbg-guide-row { font-size: 10.5px; color: #8ba8cc; line-height: 1.55; padding: 2px 0; }
+.nbg-guide-row { font-size: 10.5px; color: var(--nbg-fg-sub); line-height: 1.55; padding: 2px 0; }
 .nbg-guide-row kbd {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 9.5px; background: rgba(30, 55, 95, 0.65);
   border: 1px solid rgba(110, 160, 255, 0.25); border-radius: 3px;
-  padding: 0.5px 4px; color: #b9d5f7; margin-right: 4px;
+  padding: 0.5px 4px; color: var(--nbg-fg-body); margin-right: 4px;
 }
 
 /* Tooltip */
@@ -393,10 +435,10 @@
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
   will-change: transform;
 }
-.nbg-tip-title { font-size: 12px; color: #eef5ff; font-weight: 600; line-height: 1.35; word-break: break-word; }
+.nbg-tip-title { font-size: 12px; color: var(--nbg-fg-strong); font-weight: 600; line-height: 1.35; word-break: break-word; }
 .nbg-tip-meta {
   display: flex; align-items: center; gap: 5px;
-  font-size: 10px; color: #8fb0d8; margin-top: 3px;
+  font-size: 10px; color: var(--nbg-fg-sub); margin-top: 3px;
 }
 .nbg-tip-meta i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex: 0 0 6px; }
 
@@ -430,6 +472,233 @@
   .nbg-side.nbg-right { flex-basis: 196px; width: 196px; }
   .nbg-searchwrap { max-width: 200px; }
 }
+
+
+/* ---------------------------------------------------------------- 配色主题覆盖 */
+.nbg-shell[data-nbg-theme="aurora"] {
+  --nbg-bg: #04100f;
+  --nbg-stage-bg: #041211;
+  --nbg-fg: #d8f3ee;
+  --nbg-fg-strong: #ecfffb;
+  --nbg-fg-body: #b4dcd6;
+  --nbg-fg-sub: #93c9c2;
+  --nbg-fg-dim: #6fa8a3;
+  --nbg-fg-faint: #5b8f8b;
+  --nbg-accent-text: #6fe8cf;
+  --nbg-accent: 60,200,175;
+  --nbg-accent-hi: 110,235,205;
+  --nbg-soft: 70,190,165;
+  --nbg-glow: 40,200,165;
+  --nbg-muted: 120,210,190;
+  --nbg-panel-a: 10,34,33;
+  --nbg-panel-b: 7,25,24;
+  --nbg-panel-deep: 6,22,21;
+  --nbg-top-a: 8,28,27;
+  --nbg-top-b: 5,20,19;
+  --nbg-input: 10,38,36;
+  --nbg-input-hi: 12,46,43;
+  --nbg-btn-bg: 16,48,45;
+  --nbg-btn-hover: 30,88,78;
+  --nbg-on-a: 24,150,125;
+  --nbg-on-b: 14,96,82;
+  --nbg-chip: 16,52,49;
+  --nbg-hover: 40,130,115;
+  --nbg-track: 40,110,100;
+  --nbg-live: 90,255,180;
+  --nbg-live-rgb: 110,255,200;
+  --nbg-live-text: #7dffc8;
+  --nbg-highlight: 255,228,120;
+  --nbg-primary-a: #18b89a;
+  --nbg-primary-b: #0e7d68;
+  --nbg-primary-ah: #22d4b2;
+  --nbg-primary-bh: #129179;
+  --nbg-bar-a: #14b89a;
+  --nbg-bar-b: #a6ff6e;
+  --nbg-bar-c: #5fe0d0;
+  --nbg-bar-glow: 60,230,190;
+}
+
+.nbg-shell[data-nbg-theme="nebula"] {
+  --nbg-bg: #0c0618;
+  --nbg-stage-bg: #0d0719;
+  --nbg-fg: #e4dbf7;
+  --nbg-fg-strong: #f6f0ff;
+  --nbg-fg-body: #c5b6e6;
+  --nbg-fg-sub: #a596c8;
+  --nbg-fg-dim: #8878ad;
+  --nbg-fg-faint: #726595;
+  --nbg-accent-text: #b79bff;
+  --nbg-accent: 162,125,255;
+  --nbg-accent-hi: 198,165,255;
+  --nbg-soft: 140,105,235;
+  --nbg-glow: 145,85,255;
+  --nbg-muted: 160,140,240;
+  --nbg-panel-a: 22,14,44;
+  --nbg-panel-b: 15,10,32;
+  --nbg-panel-deep: 12,8,26;
+  --nbg-top-a: 18,11,36;
+  --nbg-top-b: 11,7,24;
+  --nbg-input: 24,16,48;
+  --nbg-input-hi: 30,20,58;
+  --nbg-btn-bg: 30,20,56;
+  --nbg-btn-hover: 68,44,120;
+  --nbg-on-a: 104,66,204;
+  --nbg-on-b: 62,36,128;
+  --nbg-chip: 32,22,62;
+  --nbg-hover: 88,60,165;
+  --nbg-track: 76,54,130;
+  --nbg-live: 90,240,200;
+  --nbg-live-rgb: 110,245,210;
+  --nbg-live-text: #6ef7d3;
+  --nbg-highlight: 255,214,120;
+  --nbg-primary-a: #8b5cf6;
+  --nbg-primary-b: #5b34b8;
+  --nbg-primary-ah: #a176ff;
+  --nbg-primary-bh: #6a41cf;
+  --nbg-bar-a: #7c5cf0;
+  --nbg-bar-b: #ff7ecb;
+  --nbg-bar-c: #b388ff;
+  --nbg-bar-glow: 160,110,255;
+}
+
+.nbg-shell[data-nbg-theme="ember"] {
+  --nbg-bg: #140b04;
+  --nbg-stage-bg: #150c05;
+  --nbg-fg: #f5e6d3;
+  --nbg-fg-strong: #fff6e8;
+  --nbg-fg-body: #e0c4a4;
+  --nbg-fg-sub: #c9a986;
+  --nbg-fg-dim: #a98a66;
+  --nbg-fg-faint: #8c7053;
+  --nbg-accent-text: #f4b46a;
+  --nbg-accent: 235,160,80;
+  --nbg-accent-hi: 255,195,120;
+  --nbg-soft: 205,135,65;
+  --nbg-glow: 255,135,40;
+  --nbg-muted: 215,165,110;
+  --nbg-panel-a: 40,22,10;
+  --nbg-panel-b: 28,15,7;
+  --nbg-panel-deep: 22,12,6;
+  --nbg-top-a: 32,18,8;
+  --nbg-top-b: 20,11,5;
+  --nbg-input: 44,25,12;
+  --nbg-input-hi: 54,31,15;
+  --nbg-btn-bg: 54,32,15;
+  --nbg-btn-hover: 108,62,26;
+  --nbg-on-a: 190,105,32;
+  --nbg-on-b: 112,58,16;
+  --nbg-chip: 56,33,16;
+  --nbg-hover: 150,90,35;
+  --nbg-track: 120,76,38;
+  --nbg-live: 255,200,90;
+  --nbg-live-rgb: 255,215,130;
+  --nbg-live-text: #ffd27a;
+  --nbg-highlight: 255,235,150;
+  --nbg-primary-a: #e08a2e;
+  --nbg-primary-b: #a85a12;
+  --nbg-primary-ah: #f59f42;
+  --nbg-primary-bh: #bd6a1c;
+  --nbg-bar-a: #e0882a;
+  --nbg-bar-b: #ffd166;
+  --nbg-bar-c: #ff9f5a;
+  --nbg-bar-glow: 255,160,70;
+}
+
+.nbg-shell[data-nbg-theme="crimson"] {
+  --nbg-bg: #13050a;
+  --nbg-stage-bg: #14060b;
+  --nbg-fg: #f6dce2;
+  --nbg-fg-strong: #fff0f3;
+  --nbg-fg-body: #e3b9c4;
+  --nbg-fg-sub: #c89aa6;
+  --nbg-fg-dim: #a87c89;
+  --nbg-fg-faint: #8c6571;
+  --nbg-accent-text: #f58fa3;
+  --nbg-accent: 240,100,125;
+  --nbg-accent-hi: 255,150,170;
+  --nbg-soft: 210,85,110;
+  --nbg-glow: 255,60,95;
+  --nbg-muted: 225,130,150;
+  --nbg-panel-a: 38,12,21;
+  --nbg-panel-b: 27,8,15;
+  --nbg-panel-deep: 22,7,13;
+  --nbg-top-a: 30,10,17;
+  --nbg-top-b: 19,6,11;
+  --nbg-input: 42,14,24;
+  --nbg-input-hi: 52,18,30;
+  --nbg-btn-bg: 52,17,29;
+  --nbg-btn-hover: 105,32,50;
+  --nbg-on-a: 185,48,72;
+  --nbg-on-b: 112,24,42;
+  --nbg-chip: 54,18,30;
+  --nbg-hover: 140,38,58;
+  --nbg-track: 115,45,58;
+  --nbg-live: 255,130,140;
+  --nbg-live-rgb: 255,150,165;
+  --nbg-live-text: #ff9aa8;
+  --nbg-highlight: 255,220,140;
+  --nbg-primary-a: #e0425f;
+  --nbg-primary-b: #a41f3a;
+  --nbg-primary-ah: #f25a76;
+  --nbg-primary-bh: #b92a46;
+  --nbg-bar-a: #e0425f;
+  --nbg-bar-b: #ffb454;
+  --nbg-bar-c: #ff7eb6;
+  --nbg-bar-glow: 255,85,110;
+}
+
+.nbg-shell[data-nbg-theme="ice"] {
+  --nbg-bg: #081218;
+  --nbg-stage-bg: #081319;
+  --nbg-fg: #d9e9f2;
+  --nbg-fg-strong: #f0fbff;
+  --nbg-fg-body: #b2cbd8;
+  --nbg-fg-sub: #8fb0bf;
+  --nbg-fg-dim: #7194a4;
+  --nbg-fg-faint: #5d7f8f;
+  --nbg-accent-text: #8fd2f2;
+  --nbg-accent: 120,195,230;
+  --nbg-accent-hi: 170,230,255;
+  --nbg-soft: 100,170,205;
+  --nbg-glow: 80,185,235;
+  --nbg-muted: 140,190,215;
+  --nbg-panel-a: 12,28,38;
+  --nbg-panel-b: 8,20,28;
+  --nbg-panel-deep: 7,17,24;
+  --nbg-top-a: 10,24,33;
+  --nbg-top-b: 6,17,24;
+  --nbg-input: 12,32,43;
+  --nbg-input-hi: 16,40,53;
+  --nbg-btn-bg: 18,42,55;
+  --nbg-btn-hover: 36,82,104;
+  --nbg-on-a: 42,120,155;
+  --nbg-on-b: 24,76,100;
+  --nbg-chip: 20,46,60;
+  --nbg-hover: 40,95,120;
+  --nbg-track: 42,82,100;
+  --nbg-live: 110,240,220;
+  --nbg-live-rgb: 130,245,230;
+  --nbg-live-text: #86f5e6;
+  --nbg-highlight: 255,230,130;
+  --nbg-primary-a: #2f9bc7;
+  --nbg-primary-b: #1b6c90;
+  --nbg-primary-ah: #43b2de;
+  --nbg-primary-bh: #257fa6;
+  --nbg-bar-a: #2f9bc7;
+  --nbg-bar-b: #9ff0ff;
+  --nbg-bar-c: #7cc8e8;
+  --nbg-bar-glow: 100,200,240;
+}
+
+
+/* 顶栏配色切换图标按钮 */
+.nbg-shell button.nbg-btn.nbg-btn-icon {
+  padding: 4px 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.nbg-shell button.nbg-btn.nbg-btn-icon svg { display: block; }
 
 /* 隐藏该视图自带的面包屑标题栏，让画布占满整个面板 */
 .workspace-leaf-content[data-type="neural-brain-graph-view"] .view-header { display: none; }

@@ -21,6 +21,7 @@ class BrainRenderer {
   constructor(container, opts) {
     this.container = container;
     this.opts = opts || {};
+    this.theme = themeById(this.opts.theme || DEFAULT_THEME);
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'nbg-canvas';
     container.appendChild(this.canvas);
@@ -410,15 +411,15 @@ class BrainRenderer {
   // 3D 全息脑壳：切片环 + 经线骨架 + 小脑椭球 + 脑干线框，全部走同一台 3D 相机
   paintBrain(ctx) {
     this._ensureBrainShell();
-    const sh = this.shell;
+    const sh = this.shell, th = this.theme.canvas;
     this._setCam();
     const outline = sh.outline, N = outline.length;
 
     // ---- 1) 切片：沿 z 方向按 θ 切出 9 层轮廓环（法线缩放 cosθ，z = D·sinθ） ----
     const sliceDefs = [-1.20, -0.86, -0.52, -0.18, 0, 0.18, 0.52, 0.86, 1.20];
     const slices = [];
-    for (const th of sliceDefs) {
-      const sc = Math.max(0.06, Math.cos(th)), z = sh.D * Math.sin(th);
+    for (const slTh of sliceDefs) {
+      const sc = Math.max(0.06, Math.cos(slTh)), z = sh.D * Math.sin(slTh);
       const proj = [];
       let zsum = 0;
       for (let i = 0; i < N; i++) {
@@ -426,7 +427,7 @@ class BrainRenderer {
         const q = this._projPoint(sh.cx + (p.x - sh.cx) * sc, sh.cy + (p.y - sh.cy) * sc, z);
         proj.push(q); zsum += q[2];
       }
-      slices.push({ th: th, zavg: zsum / N, proj: proj });
+      slices.push({ th: slTh, zavg: zsum / N, proj: proj });
     }
     slices.sort((a, b) => a.zavg - b.zavg); // 远 → 近
 
@@ -441,7 +442,7 @@ class BrainRenderer {
     for (const sl of slices) {
       tracePoly(ctx, sl.proj, true);
       const front = clamp((sl.zavg + 260) / 520, 0, 1);
-      ctx.fillStyle = 'rgba(10,26,52,' + (0.045 + 0.075 * front).toFixed(3) + ')';
+      ctx.fillStyle = rgba(th.fill, (0.045 + 0.075 * front).toFixed(3));
       ctx.fill();
     }
 
@@ -453,8 +454,8 @@ class BrainRenderer {
       const tmp = [];
       let zsum = 0;
       for (let k = 0; k <= RIB_STEPS; k++) {
-        const th = -1.42 + (2.84 * k) / RIB_STEPS;
-        const sc = Math.cos(th), z = sh.D * Math.sin(th);
+        const rTh = -1.42 + (2.84 * k) / RIB_STEPS;
+        const sc = Math.cos(rTh), z = sh.D * Math.sin(rTh);
         const q = this._projPoint(sh.cx + (p.x - sh.cx) * sc, sh.cy + (p.y - sh.cy) * sc, z);
         tmp.push(q); zsum += q[2];
       }
@@ -464,9 +465,9 @@ class BrainRenderer {
     }
     ctx.save();
     ctx.lineWidth = 0.85;
-    ctx.strokeStyle = 'rgba(105,160,250,0.10)';
+    ctx.strokeStyle = rgba(th.ribBack, 0.10);
     ctx.stroke(ribBack);
-    ctx.strokeStyle = 'rgba(132,186,255,0.185)';
+    ctx.strokeStyle = rgba(th.ribFront, 0.185);
     ctx.stroke(ribFront);
     ctx.restore();
 
@@ -477,7 +478,7 @@ class BrainRenderer {
       tracePoly(ctx, sl.proj, true);
       const front = clamp((sl.zavg + 280) / 560, 0, 1);
       const a = 0.09 + 0.24 * Math.pow(front, 1.5);
-      ctx.strokeStyle = 'rgba(120,176,255,' + a.toFixed(3) + ')';
+      ctx.strokeStyle = rgba(th.shell, a.toFixed(3));
       ctx.lineWidth = 0.8;
       ctx.stroke();
     }
@@ -486,9 +487,9 @@ class BrainRenderer {
       ctx.save();
       tracePoly(ctx, eq.proj, true);
       const front = clamp((eq.zavg + 280) / 560, 0, 1);
-      ctx.strokeStyle = 'rgba(140,198,255,' + (0.34 + 0.24 * front).toFixed(3) + ')';
+      ctx.strokeStyle = rgba(th.eq, (0.34 + 0.24 * front).toFixed(3));
       ctx.lineWidth = 1.7;
-      ctx.shadowColor = 'rgba(70,150,255,0.85)';
+      ctx.shadowColor = rgba(th.glow, 0.85);
       ctx.shadowBlur = 13;
       ctx.stroke();
       ctx.restore();
@@ -517,7 +518,7 @@ class BrainRenderer {
       }
     }
     ctx.save();
-    ctx.strokeStyle = 'rgba(120,175,255,0.28)';
+    ctx.strokeStyle = rgba(th.shell, 0.28);
     ctx.lineWidth = 0.85;
     ctx.stroke(ceP);
     ctx.restore();
@@ -548,7 +549,7 @@ class BrainRenderer {
       }
     }
     ctx.save();
-    ctx.strokeStyle = 'rgba(120,175,250,0.26)';
+    ctx.strokeStyle = rgba(th.shell, 0.26);
     ctx.lineWidth = 0.85;
     ctx.stroke(stP);
     ctx.restore();
@@ -581,6 +582,7 @@ class BrainRenderer {
   drawStatic() {
     if (!this.cssW || !this.cssH) return;
     const ctx = this.sctx, w = this.cssW, h = this.cssH, dpr = this.dpr, v = this.view;
+    const th = this.theme.canvas;
     const pw = this.staticCanvas.width, ph = this.staticCanvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, pw, ph);
@@ -591,7 +593,7 @@ class BrainRenderer {
       const sx = (rand01(i * 7349 + 11) * w);
       const sy = (rand01(i * 9187 + 29) * h);
       const a = 0.05 + rand01(i * 3323 + 7) * 0.13;
-      ctx.fillStyle = 'rgba(165,205,255,' + a.toFixed(3) + ')';
+      ctx.fillStyle = rgba(th.star, a.toFixed(3));
       ctx.fillRect(sx, sy, 1.4, 1.4);
     };
     for (let i = 0; i < 60; i++) star(i);
@@ -616,6 +618,7 @@ class BrainRenderer {
   // 3D 场景：投影 → 区域光晕 → 由远及近逐层绘制突触与神经元 → 区域标签
   paintScene3D(ctx) {
     const d = this.data;
+    const th = this.theme.canvas;
     this.projectAll();
 
     // 区域体积光晕（3D 投影后的位置）
@@ -660,14 +663,14 @@ class BrainRenderer {
         if (infer) {
           ctx.save();
           ctx.setLineDash([2, 4.5]);
-          ctx.strokeStyle = 'rgba(122,172,255,' + (0.20 * dim * fade).toFixed(3) + ')';
+          ctx.strokeStyle = rgba(th.infer, (0.20 * dim * fade).toFixed(3));
           ctx.lineWidth = 0.7;
           ctx.stroke(infer);
           ctx.restore();
         }
         const cross = mp.get('cross');
         if (cross) {
-          ctx.strokeStyle = 'rgba(150,190,255,' + (0.15 * dim * fade).toFixed(3) + ')';
+          ctx.strokeStyle = rgba(th.cross, (0.15 * dim * fade).toFixed(3));
           ctx.lineWidth = 0.8;
           ctx.stroke(cross);
         }
@@ -736,6 +739,7 @@ class BrainRenderer {
   paintRegionLabels3D(ctx) {
     if (!this.showLabels) return;
     const d = this.data;
+    const th = this.theme.canvas;
     if (!d || d.notReady) return;
     for (const rs of d.regionStats) {
       if (!rs.count) continue;
@@ -775,7 +779,7 @@ class BrainRenderer {
       const subText = i18nRegion(rs.id, 'name') + '  ·  ' + rs.count + ' ' + t('canvas.nodes');
       const w2 = ctx.measureText(subText).width;
       const pw = Math.max(w1, w2) + 20;
-      ctx.fillStyle = 'rgba(2,7,15,0.66)';
+      ctx.fillStyle = rgba(th.plate, 0.66);
       if (ctx.roundRect) {
         ctx.beginPath(); ctx.roundRect(lx - pw / 2, ly - 14, pw, 31, 6); ctx.fill();
       } else {
@@ -785,7 +789,7 @@ class BrainRenderer {
       // 主标题：英文大写（参考图风格）
       ctx.font = '800 13px ' + FONT_ZH;
       try { ctx.letterSpacing = '1.7px'; } catch (e) { /* ignore */ }
-      ctx.strokeStyle = 'rgba(1,4,10,0.92)';
+      ctx.strokeStyle = rgba(th.plateStroke, 0.92);
       ctx.lineWidth = 3.4;
       ctx.strokeText(en1, lx, ly);
       ctx.fillStyle = rgba(rs.color, 0.98 * depth);
@@ -1040,7 +1044,7 @@ class BrainRenderer {
     // 搜索命中光环
     if (this.searchActive) {
       ctx.lineWidth = 1.3;
-      ctx.strokeStyle = 'rgba(255,224,102,0.85)';
+      ctx.strokeStyle = rgba(this.theme.canvas.highlight, 0.85);
       for (const id of this.searchHits) {
         const nd = d.nodes[id];
         if (!nd) continue;
@@ -1050,7 +1054,7 @@ class BrainRenderer {
       if (this.view.s > 0.55) {
         for (const id of (this._searchLabelIds || [])) {
           const nd = d.nodes[id];
-          if (nd) this._label(ctx, nd.title, nd.px, nd.py - nd.r * (nd.pk || 1) - 7, 'rgba(255,232,140,0.96)', 'rgba(8,14,26,0.78)');
+          if (nd) this._label(ctx, nd.title, nd.px, nd.py - nd.r * (nd.pk || 1) - 7, rgba(this.theme.canvas.highlightText, 0.96), rgba(this.theme.canvas.plate, 0.78));
         }
       }
     }
@@ -1071,7 +1075,7 @@ class BrainRenderer {
         ctx.strokeStyle = rgba(nd.color || '#8fd0ff', 0.95);
         ctx.beginPath(); ctx.arc(nd.px, nd.py, (vr + 10.5) * pulse, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
-        this._label(ctx, nd.title, nd.px, nd.py - vr - 15, 'rgba(240,248,255,0.98)', 'rgba(8,14,26,0.82)', true);
+        this._label(ctx, nd.title, nd.px, nd.py - vr - 15, rgba(this.theme.canvas.title, 0.98), rgba(this.theme.canvas.titleBg, 0.82), true);
       }
     }
     // 仅悬停（未选中）时显示光圈
@@ -1129,9 +1133,10 @@ class BrainRenderer {
         w * 0.5 * dpr, h * 0.46 * dpr, 30 * dpr,
         w * 0.5 * dpr, h * 0.5 * dpr, Math.max(w, h) * 0.72 * dpr
       );
-      g.addColorStop(0, '#081423');
-      g.addColorStop(0.55, '#040c18');
-      g.addColorStop(1, '#01040a');
+      const bg = this.theme.canvas.bg;
+      g.addColorStop(0, bg[0]);
+      g.addColorStop(0.55, bg[1]);
+      g.addColorStop(1, bg[2]);
       this._bgGrad = g;
     }
     ctx.fillStyle = this._bgGrad;
@@ -1154,6 +1159,16 @@ class BrainRenderer {
   }
 
   refreshLabels() {
+    this._staticDirty = true;
+  }
+
+  // 切换配色主题：重建发光精灵与背景渐变，并在下一帧重绘静态层
+  setTheme(id) {
+    const th = themeById(id);
+    if (this.theme && this.theme.id === th.id) return;
+    this.theme = th;
+    this.sprites = null;
+    this._bgGrad = null;
     this._staticDirty = true;
   }
 

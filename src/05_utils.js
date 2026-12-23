@@ -24,9 +24,10 @@ function hexToRgb(hex) {
   const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
-function rgba(hex, a) {
-  const c = hexToRgb(hex);
-  return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+function rgba(c, a) {
+  if (Array.isArray(c)) return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+  const rgb = hexToRgb(c);
+  return 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + a + ')';
 }
 function esc(s) {
   return String(s == null ? '' : s)

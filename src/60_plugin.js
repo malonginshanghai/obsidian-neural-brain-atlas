@@ -31,6 +31,20 @@ class BrainSettingTab extends PluginSettingTab {
         });
       });
 
+    // ---------------- 配色方案 ----------------
+    new Setting(c)
+      .setName(t('settings.theme.name'))
+      .setDesc(t('settings.theme.desc'))
+      .addDropdown((d) => {
+        for (const id of THEME_IDS) d.addOption(id, t('theme.' + id));
+        d.setValue(themeById(this.plugin.settings.theme).id);
+        d.onChange(async (v) => {
+          this.plugin.settings.theme = v;
+          await this.plugin.saveSettings();
+          this.plugin.applyTheme();
+        });
+      });
+
     new Setting(c)
       .setName(t('settings.pulseRate.name'))
       .setDesc(t('settings.pulseRate.desc'))
@@ -126,6 +140,7 @@ class BrainSettingTab extends PluginSettingTab {
 class NeuralBrainPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
+    applyThemeRegions(themeById(this.settings.theme || DEFAULT_THEME));
     setLocale(this.settings.language || 'auto');
     this._register(); // 供视图调用
     this._commandIds = [];
@@ -191,6 +206,15 @@ class NeuralBrainPlugin extends Plugin {
     }
   }
 
+  // 配色切换：同步 REGIONS 调色板并刷新所有已打开视图
+  applyTheme() {
+    const th = applyThemeRegions(themeById(this.settings.theme || DEFAULT_THEME));
+    for (const v of this.getBrainViews()) {
+      if (typeof v.applyTheme === 'function') v.applyTheme();
+    }
+    return th;
+  }
+
   onunload() {
     // Obsidian 会自动回收 registerView 注册的视图
   }
@@ -199,6 +223,7 @@ class NeuralBrainPlugin extends Plugin {
     const loaded = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
     if (this.settings.autoOpen == null) this.settings.autoOpen = true;
+    if (!THEME_MAP[this.settings.theme]) this.settings.theme = DEFAULT_THEME;
   }
 
   async saveSettings() {
