@@ -89,6 +89,7 @@ The plugin is dependency-free CommonJS. Sources live in `src/`, concatenated int
 
 ```bash
 ./build.sh                    # concatenate src/*.js → main.js + syntax check
+node --test tools/classification.test.cjs        # five synthetic title fixtures; no vault required
 node tools/make-sample-vault.js                 # synthetic demo vault (630 notes)
 node tools/build-demo.js "$(pwd)/demo/sample-vault"   # build offline fixture
 /usr/local/bin/python3 tools/screenshot.py      # offline visual check
