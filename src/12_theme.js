@@ -1,7 +1,7 @@
 // ============================================================================
 // 12_theme.js  —  配色方案（界面 CSS 变量 + 3D 神经元画布调色板）
-//   · 6 套主题：abyss 深空蓝（默认）/ aurora 极光青 / nebula 星云紫 /
-//               ember 熔岩琥珀 / crimson 赤焰红 / ice 极地冰青
+//   · 7 套主题：abyss 深空蓝（默认）/ aurora 极光青 / nebula 星云紫 /
+//               ember 熔岩琥珀 / crimson 赤焰红 / ice 极地冰青 / newyear2027 新年限定
 //   · 切换主题时：更新 REGIONS 逐区颜色 + 重绘界面面板 + 重绘画布精灵/背景
 // ============================================================================
 
@@ -100,6 +100,25 @@ const THEMES = [
       plate: [4, 16, 22], plateStroke: [2, 8, 12],
       highlight: [255, 230, 130], highlightText: [255, 242, 170],
       title: [240, 252, 255], titleBg: [8, 22, 30],
+    },
+  },
+  {
+    // 2027 新年限定：中国红 + 鎏金，画布带烟花与金粉装饰
+    id: 'newyear2027',
+    festive: true,
+    regions: {
+      prefrontal: '#ffd166', motor: '#ff6b5e', parietal: '#ffb347', temporal: '#ff8fab',
+      occipital: '#ff4d6d', limbic: '#ffe08a', cerebellum: '#7ee0b8', brainstem: '#e8c9a0',
+    },
+    canvas: {
+      bg: ['#2e0a0d', '#190508', '#0a0203'],
+      shell: [255, 200, 110], fill: [64, 18, 16], ribBack: [200, 120, 55], ribFront: [255, 220, 140],
+      eq: [255, 236, 190], glow: [255, 160, 60], star: [255, 230, 180],
+      infer: [235, 165, 95], cross: [255, 200, 130],
+      plate: [24, 6, 8], plateStroke: [12, 3, 4],
+      highlight: [255, 225, 130], highlightText: [255, 245, 200],
+      title: [255, 248, 236], titleBg: [30, 8, 10],
+      fw: [[255, 214, 120], [255, 118, 96], [255, 240, 200], [255, 170, 95], [255, 150, 180]],
     },
   },
 ];

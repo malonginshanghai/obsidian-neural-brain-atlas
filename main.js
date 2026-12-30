@@ -267,8 +267,8 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 // ============================================================================
 // 12_theme.js  —  配色方案（界面 CSS 变量 + 3D 神经元画布调色板）
-//   · 6 套主题：abyss 深空蓝（默认）/ aurora 极光青 / nebula 星云紫 /
-//               ember 熔岩琥珀 / crimson 赤焰红 / ice 极地冰青
+//   · 7 套主题：abyss 深空蓝（默认）/ aurora 极光青 / nebula 星云紫 /
+//               ember 熔岩琥珀 / crimson 赤焰红 / ice 极地冰青 / newyear2027 新年限定
 //   · 切换主题时：更新 REGIONS 逐区颜色 + 重绘界面面板 + 重绘画布精灵/背景
 // ============================================================================
 
@@ -369,6 +369,25 @@ const THEMES = [
       title: [240, 252, 255], titleBg: [8, 22, 30],
     },
   },
+  {
+    // 2027 新年限定：中国红 + 鎏金，画布带烟花与金粉装饰
+    id: 'newyear2027',
+    festive: true,
+    regions: {
+      prefrontal: '#ffd166', motor: '#ff6b5e', parietal: '#ffb347', temporal: '#ff8fab',
+      occipital: '#ff4d6d', limbic: '#ffe08a', cerebellum: '#7ee0b8', brainstem: '#e8c9a0',
+    },
+    canvas: {
+      bg: ['#2e0a0d', '#190508', '#0a0203'],
+      shell: [255, 200, 110], fill: [64, 18, 16], ribBack: [200, 120, 55], ribFront: [255, 220, 140],
+      eq: [255, 236, 190], glow: [255, 160, 60], star: [255, 230, 180],
+      infer: [235, 165, 95], cross: [255, 200, 130],
+      plate: [24, 6, 8], plateStroke: [12, 3, 4],
+      highlight: [255, 225, 130], highlightText: [255, 245, 200],
+      title: [255, 248, 236], titleBg: [30, 8, 10],
+      fw: [[255, 214, 120], [255, 118, 96], [255, 240, 200], [255, 170, 95], [255, 150, 180]],
+    },
+  },
 ];
 
 const DEFAULT_THEME = 'abyss';
@@ -447,6 +466,8 @@ const I18N = {
     'theme.ember': '熔岩琥珀',
     'theme.crimson': '赤焰红',
     'theme.ice': '极地冰青',
+    'theme.newyear2027': '2027 新年',
+    'festive.greeting': '2027 新年快乐',
     'top.themeTitle': '切换配色方案（当前：{name}）',
     'notice.theme': '配色方案已切换：{name}',
     'settings.pulseRate.name': '神经放电速度',
@@ -586,6 +607,8 @@ const I18N = {
     'theme.ember': 'Ember Amber',
     'theme.crimson': 'Crimson Flare',
     'theme.ice': 'Glacier Ice',
+    'theme.newyear2027': 'New Year 2027',
+    'festive.greeting': 'Happy New Year 2027',
     'top.themeTitle': 'Switch color theme (current: {name})',
     'notice.theme': 'Color theme switched: {name}',
     'settings.pulseRate.name': 'Firing rate',
@@ -725,6 +748,8 @@ const I18N = {
     'theme.ember': 'エンバーアンバー',
     'theme.crimson': 'クリムゾンフレア',
     'theme.ice': 'グレイシャーアイス',
+    'theme.newyear2027': '2027 ニューイヤー',
+    'festive.greeting': '2027 明けましておめでとう',
     'top.themeTitle': 'カラーテーマを切り替え（現在：{name}）',
     'notice.theme': 'カラーテーマを変更しました：{name}',
     'settings.pulseRate.name': '発火速度',
@@ -864,6 +889,8 @@ const I18N = {
     'theme.ember': '엠버 앰버',
     'theme.crimson': '크림슨 플레어',
     'theme.ice': '글레이셔 아이스',
+    'theme.newyear2027': '2027 새해',
+    'festive.greeting': '2027 새해 복 많이 받으세요',
     'top.themeTitle': '색상 테마 전환 (현재: {name})',
     'notice.theme': '색상 테마가 변경되었습니다: {name}',
     'settings.pulseRate.name': '발화 속도',
@@ -1003,6 +1030,8 @@ const I18N = {
     'theme.ember': 'Ámbar Brasa',
     'theme.crimson': 'Rojo Carmesí',
     'theme.ice': 'Hielo Glaciar',
+    'theme.newyear2027': 'Año Nuevo 2027',
+    'festive.greeting': '¡Feliz Año Nuevo 2027!',
     'top.themeTitle': 'Cambiar tema de color (actual: {name})',
     'notice.theme': 'Tema de color cambiado: {name}',
     'settings.pulseRate.name': 'Velocidad de disparo',
@@ -1142,6 +1171,8 @@ const I18N = {
     'theme.ember': 'Ambre Braise',
     'theme.crimson': 'Rouge Carmin',
     'theme.ice': 'Glace Polaire',
+    'theme.newyear2027': 'Nouvel An 2027',
+    'festive.greeting': 'Bonne année 2027 !',
     'top.themeTitle': 'Changer de thème (actuel : {name})',
     'notice.theme': 'Thème appliqué : {name}',
     'settings.pulseRate.name': 'Fréquence de décharge',
@@ -1281,6 +1312,8 @@ const I18N = {
     'theme.ember': 'Glutamber',
     'theme.crimson': 'Karminrot',
     'theme.ice': 'Gletschereis',
+    'theme.newyear2027': 'Neujahr 2027',
+    'festive.greeting': 'Frohes neues Jahr 2027!',
     'top.themeTitle': 'Farbschema wechseln (aktuell: {name})',
     'notice.theme': 'Farbschema gewechselt: {name}',
     'settings.pulseRate.name': 'Feuerungsrate',
@@ -1420,6 +1453,8 @@ const I18N = {
     'theme.ember': 'Янтарная лава',
     'theme.crimson': 'Багровое пламя',
     'theme.ice': 'Ледник',
+    'theme.newyear2027': 'Новый год 2027',
+    'festive.greeting': 'С Новым 2027 годом!',
     'top.themeTitle': 'Сменить цветовую схему (сейчас: {name})',
     'notice.theme': 'Цветовая схема изменена: {name}',
     'settings.pulseRate.name': 'Частота разрядов',
@@ -1956,6 +1991,12 @@ class BrainRenderer {
     this._camStart = null;
 
     this._bgGrad = null;
+    // 新年主题烟花装饰（仅 festive 主题激活）
+    this._fw = [];
+    this._fwFlashes = [];
+    this._fwTimer = 0.25;
+    this._fwSeed = 0;
+    this._fwTime = 0;
     this._bindEvents();
     this._ro = new ResizeObserver(() => this.resize());
     this._ro.observe(container);
@@ -3000,6 +3041,117 @@ class BrainRenderer {
     ctx.restore();
   }
 
+  // ------------------------------------------------------------------ 2027 新年烟花装饰
+  _spawnFirework() {
+    const w = this.cssW, h = this.cssH;
+    if (!w || !h) return;
+    const cols = this.theme.canvas.fw || [[255, 214, 120], [255, 118, 96], [255, 240, 200]];
+    const col = cols[this._fwSeed % cols.length];
+    // 避开画布中心（保持大脑主体清晰），集中在两侧与上方
+    const zone = this._fwSeed % 3;
+    const cx = zone === 0 ? w * (0.08 + Math.random() * 0.20)
+      : zone === 1 ? w * (0.72 + Math.random() * 0.20)
+      : w * (0.28 + Math.random() * 0.44);
+    const cy = zone === 2 ? h * (0.07 + Math.random() * 0.11) : h * (0.10 + Math.random() * 0.34);
+    const n = 38 + Math.floor(Math.random() * 14);
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * TAU + Math.random() * 0.12;
+      const sp = (42 + Math.random() * 78) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7 + this._fwSeed)));
+      this._fw.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        life: 0, max: 0.95 + Math.random() * 0.75,
+        size: 1.3 + Math.random() * 1.5,
+        col: (i % 5 === 0 && cols.length > 1) ? cols[(this._fwSeed + 1) % cols.length] : col,
+      });
+    }
+    this._fwFlashes.push({ x: cx, y: cy, age: 0, max: 0.32, col: col });
+    if (this._fw.length > 420) this._fw.splice(0, this._fw.length - 420);
+    if (this._fwFlashes.length > 6) this._fwFlashes.shift();
+  }
+
+  _updateFireworks(dt) {
+    this._fwTime += dt;
+    this._fwTimer -= dt;
+    if (this._fwTimer <= 0) {
+      this._fwTimer = 0.55 + Math.random() * 0.55;
+      this._spawnFirework();
+      this._fwSeed++;
+    }
+    for (let i = this._fwFlashes.length - 1; i >= 0; i--) {
+      const f = this._fwFlashes[i];
+      f.age += dt;
+      if (f.age >= f.max) this._fwFlashes.splice(i, 1);
+    }
+    const drag = Math.exp(-1.15 * dt);
+    let w = 0;
+    for (let i = 0; i < this._fw.length; i++) {
+      const p = this._fw[i];
+      p.life += dt;
+      if (p.life >= p.max) continue;
+      p.vy += 30 * dt;
+      p.vx *= drag; p.vy *= drag;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      this._fw[w++] = p;
+    }
+    this._fw.length = w;
+  }
+
+  _drawFireworks(ctx, w, h) {
+    const cols = this.theme.canvas.fw || [[255, 214, 120], [255, 118, 96], [255, 240, 200]];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 飘升的金粉
+    for (let i = 0; i < 26; i++) {
+      const sp = 9 + rand01(i * 733 + 3) * 20;
+      const span = h + 30;
+      const y = h + 10 - ((this._fwTime * sp + rand01(i * 919 + 11) * span) % span);
+      const x = rand01(i * 577 + 5) * w + Math.sin(this._fwTime * 0.7 + i * 1.3) * 12;
+      const tw = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(this._fwTime * 2.2 + i * 1.7));
+      const col = cols[i % cols.length];
+      const a = tw * (0.25 + 0.55 * (y / h));
+      ctx.fillStyle = rgba(col, (a * 0.35).toFixed(3));
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba(col, a.toFixed(3));
+      ctx.beginPath(); ctx.arc(x, y, 1.05, 0, TAU); ctx.fill();
+    }
+
+    // 爆心闪光
+    for (let i = 0; i < this._fwFlashes.length; i++) {
+      const f = this._fwFlashes[i];
+      const t = 1 - f.age / f.max;
+      const R = 34 + 58 * (1 - t);
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
+      g.addColorStop(0, rgba(f.col, (0.5 * t * t).toFixed(3)));
+      g.addColorStop(0.5, rgba(f.col, (0.18 * t * t).toFixed(3)));
+      g.addColorStop(1, rgba(f.col, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, TAU); ctx.fill();
+    }
+
+    // 烟花火星（拖尾 + 光晕 + 亮核）
+    for (let i = 0; i < this._fw.length; i++) {
+      const p = this._fw[i];
+      const t = p.life / p.max;
+      const a = Math.pow(1 - t, 1.15);
+      const tw = 0.72 + 0.28 * Math.sin(this._fwTime * 26 + p.x * 0.13);
+      const al = a * tw;
+      ctx.strokeStyle = rgba(p.col, (al * 0.55).toFixed(3));
+      ctx.lineWidth = p.size * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
+      ctx.stroke();
+      ctx.fillStyle = rgba(p.col, (al * 0.28).toFixed(3));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 2.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba(p.col, Math.min(1, al * 1.05).toFixed(3));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 0.85, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // ------------------------------------------------------------------ 主循环
   _loop(ts) {
     this._raf = requestAnimationFrame(this._loop);
@@ -3011,6 +3163,7 @@ class BrainRenderer {
 
     if (this.cssW < 2 || this.cssH < 2) return;
 
+    if (this.theme.festive) this._updateFireworks(dt);
     this._updateAnim(dt);
 
     const ctx = this.ctx, dpr = this.dpr, w = this.cssW, h = this.cssH;
@@ -3029,6 +3182,14 @@ class BrainRenderer {
     }
     ctx.fillStyle = this._bgGrad;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    // 新年主题：烟花与金粉（屏幕空间，位于神经元之后）
+    if (this.theme.festive) {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this._drawFireworks(ctx, w, h);
+      ctx.restore();
+    }
 
     if (this._staticDirty) this.drawStatic();
     ctx.drawImage(this.staticCanvas, 0, 0);
@@ -3057,6 +3218,10 @@ class BrainRenderer {
     this.theme = th;
     this.sprites = null;
     this._bgGrad = null;
+    this._fw = [];
+    this._fwFlashes = [];
+    this._fwTimer = 0.25;
+    this._fwTime = 0;
     this._staticDirty = true;
   }
 
@@ -3074,6 +3239,7 @@ class BrainRenderer {
     c.removeEventListener('contextmenu', this._onContextMenu);
     if (c.parentElement) c.parentElement.removeChild(c);
     this.pulses.length = 0; this.rings.length = 0; this.flash.clear();
+    this._fw.length = 0; this._fwFlashes.length = 0;
   }
 }
 // ============================================================================
@@ -3142,6 +3308,7 @@ class BrainView extends ItemView {
             '<span class="nbg-live"></span>' +
             '<span class="nbg-brand-t">' + esc(t('top.brand')) + '</span>' +
             '<span class="nbg-brand-e">NEURAL BRAIN ATLAS</span>' +
+            '<span class="nbg-festive">' + esc(t('festive.greeting')) + '</span>' +
           '</div>' +
           '<div class="nbg-searchwrap">' +
             '<svg class="nbg-sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg>' +
@@ -3271,6 +3438,8 @@ class BrainView extends ItemView {
   _applyShellLocale() {
     const brand = this.contentEl.querySelector('.nbg-brand-t');
     if (brand) brand.textContent = t('top.brand');
+    const festive = this.contentEl.querySelector('.nbg-festive');
+    if (festive) festive.textContent = t('festive.greeting');
     if (this._searchEl) this._searchEl.setAttribute('placeholder', t('top.searchPlaceholder'));
     const top = this.contentEl.querySelector('.nbg-top');
     if (top) {

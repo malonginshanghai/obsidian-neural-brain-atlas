@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""配色方案回归：逐一校验 6 套主题的界面 CSS 变量、3D 画布调色板、节点/连线颜色、顶栏切换与像素级背景变化。"""
+"""配色方案回归：逐一校验 7 套主题（含 2027 新年主题）的界面 CSS 变量、3D 画布调色板、节点/连线颜色、烟花装饰、顶栏切换与像素级背景变化。"""
 import os, json
 from playwright.sync_api import sync_playwright
 
@@ -15,6 +15,7 @@ THEMES = {
     'ember':   {'accent': '235,160,80',  'bg': '#140b04', 'prefrontal': '#ffb86b'},
     'crimson': {'accent': '240,100,125', 'bg': '#13050a', 'prefrontal': '#ff8fa3'},
     'ice':     {'accent': '120,195,230', 'bg': '#081218', 'prefrontal': '#8fd8ff'},
+    'newyear2027': {'accent': '255,196,84', 'bg': '#1a0608', 'prefrontal': '#ffd166'},
 }
 
 def hex_to_rgb(h):
@@ -55,6 +56,11 @@ with sync_playwright() as p:
             cornerPixel: px,
             title: document.querySelector('.nbg-dtitle') ? document.querySelector('.nbg-dtitle').textContent : '',
             leftFirstRow: (document.querySelector('.nbg-regionrow .nbg-rname') || {}).textContent || '',
+            festiveDisplay: getComputedStyle(document.querySelector('.nbg-festive')).display,
+            festiveText: document.querySelector('.nbg-festive').textContent,
+            fwCount: r._fw.length,
+            fwEnabled: !!r.theme.festive,
+            accentBtnBg: getComputedStyle(document.querySelector('[data-act="rescan"]')).backgroundColor,
           };
         }''')
         assert info['attr'] == tid and info['iconTheme'] and info['rendererTheme'] == tid, (tid, info)
@@ -62,18 +68,28 @@ with sync_playwright() as p:
         assert info['regionColor'] == exp['prefrontal'] and info['nodeColor'] == exp['prefrontal'], (tid, info)
         assert info['linksThemed'], (tid, info)
         assert info['bg'] == hex_to_rgb(exp['bg']), (tid, info['bg'], hex_to_rgb(exp['bg']))
+        if tid == 'newyear2027':
+            assert info['festiveDisplay'] != 'none' and info['festiveText'], (tid, info)
+            assert info['fwEnabled'] and info['fwCount'] > 0, (tid, info)
+        else:
+            assert info['festiveDisplay'] == 'none', (tid, info)
+            assert not info['fwEnabled'] and info['fwCount'] == 0, (tid, info)
         px = tuple(info['cornerPixel'])
         seen_pixels[tid] = px
         # 圆角像素应贴近该主题背景深色端，而不是其他主题色
         bg_rgb = tuple(int(exp['bg'][i:i + 2], 16) for i in (1, 3, 5))
-        assert all(abs(px[i] - bg_rgb[i]) < 40 for i in range(3)), (tid, px, bg_rgb)
+        if tid == 'newyear2027':
+            # 节庆主题角落会叠加烟花/金粉微光：只需保持暖红基调（R 明显高于 B）
+            assert px[0] >= px[2] and px[0] < 150, (tid, px, bg_rgb)
+        else:
+            assert all(abs(px[i] - bg_rgb[i]) < 40 for i in range(3)), (tid, px, bg_rgb)
         print('THEME', tid, '| accent', info['cssAccent'], '| region', info['regionColor'], '| bg', info['bg'], '| corner', px)
         page.screenshot(path=os.path.join(OUT, 'theme_%s.png' % tid))
 
     # 各主题角落像素应至少 4 种明显不同的颜色（非同一画面）
     uniq = len(set(seen_pixels.values()))
     print('UNIQUE_CORNER_PIXELS', uniq, seen_pixels)
-    assert uniq >= 5, seen_pixels
+    assert uniq >= 6, seen_pixels
 
     # 切回默认主题：颜色、画布与面板恢复
     page.evaluate("() => { const v = window.__view; v.plugin.settings.theme = 'abyss'; v.applyTheme(); }")
@@ -113,6 +129,19 @@ with sync_playwright() as p:
     assert detail['title'] == detail['expect'], detail
     print('DETAIL_AFTER_THEME', detail)
     page.screenshot(path=os.path.join(OUT, 'theme_aurora_detail.png'))
+
+    # 新年主题：切换界面语言，顶栏节日徽标同步本地化
+    page.evaluate("() => { const v = window.__view; v.plugin.settings.theme = 'newyear2027'; v.applyTheme(); }")
+    page.wait_for_timeout(250)
+    badges = {}
+    for loc in ('zh', 'en', 'de'):
+        page.evaluate("(loc) => { setLocale(loc); window.__view.refreshLocale(); }", loc)
+        page.wait_for_timeout(160)
+        badges[loc] = page.evaluate("() => ({ badge: document.querySelector('.nbg-festive').textContent, display: getComputedStyle(document.querySelector('.nbg-festive')).display })")
+    assert badges['zh']['badge'] == '2027 新年快乐' and badges['en']['badge'] == 'Happy New Year 2027' and badges['de']['badge'] == 'Frohes neues Jahr 2027!', badges
+    assert all(b['display'] != 'none' for b in badges.values()), badges
+    print('FESTIVE_BADGES', badges)
+    page.screenshot(path=os.path.join(OUT, 'theme_newyear2027_en.png'))
 
     print('PAGE_ERRORS', json.dumps(errs, ensure_ascii=False))
     assert not errs, errs

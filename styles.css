@@ -84,8 +84,8 @@
   align-items: center;
   gap: 14px;
   padding: 0 14px;
-  background: linear-gradient(180deg, rgba(10, 18, 34, 0.97), rgba(7, 13, 25, 0.92));
-  border-bottom: 1px solid rgba(110, 160, 255, 0.14);
+  background: linear-gradient(180deg, rgba(var(--nbg-top-a), 0.97), rgba(var(--nbg-top-b), 0.92));
+  border-bottom: 1px solid rgba(var(--nbg-accent), 0.14);
   position: relative;
   z-index: 5;
 }
@@ -93,16 +93,16 @@
 .nbg-live {
   width: 8px; height: 8px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #b9ffe4, #35e39a 60%, #0e8a5c);
-  box-shadow: 0 0 10px rgba(70, 240, 170, 0.8);
+  box-shadow: 0 0 10px rgba(var(--nbg-live), 0.8);
   animation: nbgPulse 2.4s ease-in-out infinite;
 }
 .nbg-brand-t {
   font-size: 15px; font-weight: 700; letter-spacing: 0.07em; color: var(--nbg-fg-strong);
-  text-shadow: 0 0 18px rgba(80, 160, 255, 0.45);
+  text-shadow: 0 0 18px rgba(var(--nbg-bar-glow), 0.45);
   white-space: nowrap;
 }
 .nbg-brand-e {
-  font-size: 8.5px; letter-spacing: 0.24em; color: rgba(126, 170, 240, 0.52);
+  font-size: 8.5px; letter-spacing: 0.24em; color: rgba(var(--nbg-muted), 0.52);
   font-weight: 600; white-space: nowrap;
   margin-top: 1px;
 }
@@ -112,32 +112,32 @@
 }
 .nbg-sicon {
   position: absolute; left: 9px; top: 50%; margin-top: -7.5px;
-  width: 15px; height: 15px; color: rgba(130, 170, 225, 0.55); pointer-events: none;
+  width: 15px; height: 15px; color: rgba(var(--nbg-muted), 0.55); pointer-events: none;
 }
 .nbg-shell input.nbg-search {
   width: 100%; height: 29px;
   padding: 0 64px 0 30px;
-  background: rgba(15, 27, 48, 0.82);
-  border: 1px solid rgba(110, 160, 255, 0.18);
+  background: rgba(var(--nbg-input), 0.82);
+  border: 1px solid rgba(var(--nbg-accent), 0.18);
   border-radius: 7px;
   color: var(--nbg-fg-strong); font-size: 12px; font-family: inherit;
   outline: none; box-shadow: none;
   transition: border-color 0.18s, box-shadow 0.18s;
 }
-.nbg-shell input.nbg-search::placeholder { color: rgba(130, 163, 208, 0.5); }
+.nbg-shell input.nbg-search::placeholder { color: rgba(var(--nbg-muted), 0.5); }
 .nbg-shell input.nbg-search:focus {
-  border-color: rgba(110, 185, 255, 0.6);
-  box-shadow: 0 0 0 2px rgba(70, 150, 255, 0.14), 0 0 16px rgba(60, 140, 255, 0.18);
-  background: rgba(17, 32, 56, 0.92);
+  border-color: rgba(var(--nbg-accent-hi), 0.6);
+  box-shadow: 0 0 0 2px rgba(var(--nbg-glow), 0.14), 0 0 16px rgba(var(--nbg-glow), 0.18);
+  background: rgba(var(--nbg-input-hi), 0.92);
 }
 .nbg-searchcount {
   position: absolute; right: 9px; font-size: 10px;
-  color: rgba(255, 224, 102, 0.9); pointer-events: none; white-space: nowrap;
+  color: rgba(var(--nbg-highlight), 0.9); pointer-events: none; white-space: nowrap;
 }
 .nbg-btns { margin-left: auto; display: flex; gap: 6px; flex: 0 0 auto; }
 .nbg-shell button.nbg-btn {
-  background: rgba(20, 36, 62, 0.72);
-  border: 1px solid rgba(110, 165, 255, 0.22);
+  background: rgba(var(--nbg-btn-bg), 0.72);
+  border: 1px solid rgba(var(--nbg-accent), 0.22);
   color: var(--nbg-fg-body);
   font-size: 11.5px;
   padding: 5px 11px;
@@ -148,21 +148,21 @@
   white-space: nowrap;
 }
 .nbg-shell button.nbg-btn:hover {
-  background: rgba(40, 72, 122, 0.7);
+  background: rgba(var(--nbg-btn-hover), 0.7);
   color: #ffffff;
-  border-color: rgba(120, 190, 255, 0.55);
+  border-color: rgba(var(--nbg-accent-hi), 0.55);
 }
 .nbg-shell button.nbg-btn.nbg-btn-on {
-  background: linear-gradient(180deg, rgba(44, 112, 205, 0.8), rgba(24, 70, 142, 0.85));
+  background: linear-gradient(180deg, rgba(var(--nbg-on-a), 0.8), rgba(var(--nbg-on-b), 0.85));
   color: var(--nbg-fg-strong);
-  border-color: rgba(96, 182, 255, 0.65);
-  box-shadow: 0 0 12px rgba(56, 145, 255, 0.35);
+  border-color: rgba(var(--nbg-accent-hi), 0.65);
+  box-shadow: 0 0 12px rgba(var(--nbg-glow), 0.35);
 }
 .nbg-shell button.nbg-btn.nbg-btn-primary {
   background: linear-gradient(180deg, var(--nbg-primary-a), var(--nbg-primary-b));
   color: #ffffff;
-  border-color: rgba(120, 190, 255, 0.6);
-  box-shadow: 0 2px 10px rgba(30, 100, 200, 0.4);
+  border-color: rgba(var(--nbg-accent-hi), 0.6);
+  box-shadow: 0 2px 10px rgba(var(--nbg-glow), 0.4);
 }
 .nbg-shell button.nbg-btn.nbg-btn-primary:hover {
   background: linear-gradient(180deg, var(--nbg-primary-ah), var(--nbg-primary-bh));
@@ -176,11 +176,11 @@
   overflow-y: auto; overflow-x: hidden;
   padding: 10px 8px 16px 12px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(100, 150, 235, 0.25) transparent;
+  scrollbar-color: rgba(var(--nbg-soft), 0.25) transparent;
 }
 .nbg-side.nbg-right { flex-basis: 300px; width: 300px; padding: 10px 12px 16px 8px; }
 .nbg-side::-webkit-scrollbar { width: 5px; }
-.nbg-side::-webkit-scrollbar-thumb { background: rgba(100, 150, 235, 0.22); border-radius: 4px; }
+.nbg-side::-webkit-scrollbar-thumb { background: rgba(var(--nbg-soft), 0.22); border-radius: 4px; }
 .nbg-side::-webkit-scrollbar-track { background: transparent; }
 
 .nbg-stage {
@@ -196,9 +196,9 @@
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
   z-index: 3; pointer-events: none; white-space: nowrap;
   font-size: 10.5px; letter-spacing: 0.05em;
-  color: rgba(142, 176, 222, 0.55);
-  background: rgba(6, 12, 24, 0.55);
-  border: 1px solid rgba(100, 150, 235, 0.1);
+  color: rgba(var(--nbg-muted), 0.55);
+  background: rgba(var(--nbg-top-b), 0.55);
+  border: 1px solid rgba(var(--nbg-soft), 0.1);
   border-radius: 20px; padding: 3px 13px;
   backdrop-filter: blur(5px);
 }
@@ -207,13 +207,13 @@
   max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   pointer-events: none;
   font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
-  color: rgba(130, 165, 215, 0.38);
+  color: rgba(var(--nbg-muted), 0.38);
 }
 
 /* ---------------------------------------------------------------- 卡片 */
 .nbg-card {
-  background: linear-gradient(180deg, rgba(14, 25, 46, 0.84), rgba(10, 19, 36, 0.74));
-  border: 1px solid rgba(110, 160, 255, 0.13);
+  background: linear-gradient(180deg, rgba(var(--nbg-panel-a), 0.84), rgba(var(--nbg-panel-b), 0.74));
+  border: 1px solid rgba(var(--nbg-accent), 0.13);
   border-radius: 10px;
   padding: 11px 12px 12px;
   margin-bottom: 10px;
@@ -226,14 +226,14 @@
 }
 .nbg-ct em {
   font-style: normal; font-size: 9px; letter-spacing: 0.14em;
-  color: rgba(126, 170, 240, 0.46); font-weight: 500;
+  color: rgba(var(--nbg-muted), 0.46); font-weight: 500;
 }
 .nbg-ct.nbg-ct2 { margin-top: 13px; margin-bottom: 6px; }
 
 .nbg-kpi-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .nbg-kpi {
-  background: rgba(8, 16, 31, 0.66);
-  border: 1px solid rgba(100, 150, 235, 0.1);
+  background: rgba(var(--nbg-panel-deep), 0.66);
+  border: 1px solid rgba(var(--nbg-soft), 0.1);
   border-radius: 7px;
   padding: 7px 3px 6px;
   text-align: center;
@@ -251,26 +251,26 @@
 }
 .nbg-bar {
   height: 4px; margin-top: 9px; border-radius: 2px; overflow: hidden;
-  background: rgba(60, 95, 150, 0.25);
+  background: rgba(var(--nbg-track), 0.25);
 }
 .nbg-bar i {
   display: block; height: 100%; border-radius: 2px;
   background: linear-gradient(90deg, var(--nbg-bar-a), var(--nbg-bar-b) 55%, var(--nbg-bar-c));
-  box-shadow: 0 0 8px rgba(80, 170, 255, 0.55);
+  box-shadow: 0 0 8px rgba(var(--nbg-bar-glow), 0.55);
   transition: width 0.6s ease;
 }
 .nbg-footnote { margin-top: 7px; font-size: 10px; color: var(--nbg-fg-faint); line-height: 1.5; }
 
 .nbg-live-tag {
   font-size: 8.5px; letter-spacing: 0.16em; color: var(--nbg-live-text);
-  border: 1px solid rgba(93, 240, 176, 0.4); border-radius: 4px;
+  border: 1px solid rgba(var(--nbg-live-rgb), 0.4); border-radius: 4px;
   padding: 0.5px 5px; font-weight: 600;
   animation: nbgBlink 2s ease-in-out infinite;
 }
 .nbg-mrow {
   display: flex; justify-content: space-between; align-items: baseline;
   padding: 4px 0; font-size: 11.5px; color: var(--nbg-fg-body);
-  border-bottom: 1px dashed rgba(100, 140, 200, 0.1);
+  border-bottom: 1px dashed rgba(var(--nbg-soft), 0.1);
 }
 .nbg-mrow:last-child { border-bottom: none; }
 .nbg-mrow b { color: var(--nbg-fg-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -284,10 +284,10 @@
   color: inherit; width: 100%;
   transition: background 0.15s;
 }
-.nbg-shell button.nbg-regionrow:hover { background: rgba(70, 120, 200, 0.13); }
+.nbg-shell button.nbg-regionrow:hover { background: rgba(var(--nbg-hover), 0.13); }
 .nbg-shell button.nbg-regionrow.is-active {
-  background: rgba(70, 125, 210, 0.18);
-  box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.3);
+  background: rgba(var(--nbg-hover), 0.18);
+  box-shadow: inset 0 0 0 1px rgba(var(--nbg-accent-hi), 0.3);
 }
 .nbg-rdot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
 .nbg-rname {
@@ -296,7 +296,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .nbg-ren {
-  font-size: 8px; color: rgba(126, 170, 240, 0.5); letter-spacing: 0.1em;
+  font-size: 8px; color: rgba(var(--nbg-muted), 0.5); letter-spacing: 0.1em;
   flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .nbg-rcount {
@@ -305,7 +305,7 @@
 }
 .nbg-rbar {
   flex: 0 0 calc(100% - 14px); margin: 3px 0 0 14px; height: 2.5px;
-  background: rgba(70, 110, 170, 0.18); border-radius: 2px; overflow: hidden;
+  background: rgba(var(--nbg-track), 0.18); border-radius: 2px; overflow: hidden;
 }
 .nbg-rbar i { display: block; height: 100%; border-radius: 2px; opacity: 0.82; }
 
@@ -313,18 +313,18 @@
 .nbg-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .nbg-chips2 { margin-top: 9px; margin-bottom: 2px; }
 .nbg-shell button.nbg-chip {
-  background: rgba(24, 44, 76, 0.6);
-  border: 1px solid rgba(110, 160, 255, 0.16);
+  background: rgba(var(--nbg-chip), 0.6);
+  border: 1px solid rgba(var(--nbg-accent), 0.16);
   border-radius: 5px; color: var(--nbg-fg-body); font-size: 10px;
   padding: 2.5px 6px; cursor: pointer; line-height: 1.4;
   transition: border-color 0.15s, color 0.15s;
 }
-.nbg-shell button.nbg-chip:hover { border-color: rgba(120, 185, 255, 0.5); color: var(--nbg-fg-strong); }
+.nbg-shell button.nbg-chip:hover { border-color: rgba(var(--nbg-accent-hi), 0.5); color: var(--nbg-fg-strong); }
 .nbg-chip em { font-style: normal; margin-left: 4px; color: var(--nbg-fg-faint); font-size: 9px; }
 .nbg-tag {
   display: inline-block; font-size: 10px; color: var(--nbg-fg-body);
-  background: rgba(24, 44, 76, 0.55);
-  border: 1px solid rgba(110, 160, 255, 0.14);
+  background: rgba(var(--nbg-chip), 0.55);
+  border: 1px solid rgba(var(--nbg-accent), 0.14);
   border-radius: 5px; padding: 2px 6px; line-height: 1.4;
 }
 .nbg-tag em { font-style: normal; margin-left: 4px; color: var(--nbg-fg-faint); font-size: 9px; }
@@ -340,7 +340,7 @@
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 9.5px; letter-spacing: 0.03em; color: var(--c, var(--nbg-bar-c));
   border: 1px solid var(--c, var(--nbg-bar-c)); border-radius: 5px;
-  padding: 2px 7px; background: rgba(10, 18, 34, 0.7);
+  padding: 2px 7px; background: rgba(var(--nbg-top-a), 0.7);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62%;
 }
 .nbg-badge i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; display: inline-block; }
@@ -354,8 +354,8 @@
 }
 .nbg-dm { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 9px; }
 .nbg-dm > div {
-  background: rgba(8, 16, 31, 0.66);
-  border: 1px solid rgba(100, 150, 235, 0.11);
+  background: rgba(var(--nbg-panel-deep), 0.66);
+  border: 1px solid rgba(var(--nbg-soft), 0.11);
   border-radius: 7px; padding: 6px 1px 5px; text-align: center; min-width: 0;
 }
 .nbg-dm b {
@@ -367,7 +367,7 @@
 .nbg-drole {
   display: inline-block; font-size: 10.5px; border: 1px solid;
   border-radius: 5px; padding: 3px 7px; margin-bottom: 8px;
-  background: rgba(10, 20, 36, 0.5); line-height: 1.4;
+  background: rgba(var(--nbg-panel-b), 0.5); line-height: 1.4;
 }
 .nbg-dmeta { font-size: 10.5px; color: var(--nbg-fg-sub); margin-bottom: 6px; line-height: 1.6; }
 .nbg-rdesc { font-size: 11.5px; line-height: 1.7; color: var(--nbg-fg-body); margin: 4px 0 10px; }
@@ -377,10 +377,10 @@
 .nbg-connlist {
   display: flex; flex-direction: column; gap: 2px;
   max-height: 190px; overflow-y: auto; padding-right: 2px; margin-top: 2px;
-  scrollbar-width: thin; scrollbar-color: rgba(100, 150, 235, 0.22) transparent;
+  scrollbar-width: thin; scrollbar-color: rgba(var(--nbg-soft), 0.22) transparent;
 }
 .nbg-connlist::-webkit-scrollbar { width: 4px; }
-.nbg-connlist::-webkit-scrollbar-thumb { background: rgba(100, 150, 235, 0.22); border-radius: 3px; }
+.nbg-connlist::-webkit-scrollbar-thumb { background: rgba(var(--nbg-soft), 0.22); border-radius: 3px; }
 .nbg-connlist-tall { max-height: 272px; }
 .nbg-shell button.nbg-conn {
   display: flex; align-items: center; gap: 6px; width: 100%;
@@ -389,7 +389,7 @@
   color: var(--nbg-fg-body); font-size: 11px; line-height: 1.4;
   transition: background 0.13s, color 0.13s;
 }
-.nbg-shell button.nbg-conn:hover { background: rgba(70, 120, 200, 0.15); color: #ffffff; }
+.nbg-shell button.nbg-conn:hover { background: rgba(var(--nbg-hover), 0.15); color: #ffffff; }
 .nbg-conn i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; display: inline-block; }
 .nbg-conname { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nbg-conn em { font-style: normal; font-size: 9.5px; color: var(--nbg-fg-faint); flex: 0 0 auto; }
@@ -405,7 +405,7 @@
   color: var(--nbg-fg-body); font-size: 11.5px; line-height: 1.4;
   transition: background 0.13s, color 0.13s;
 }
-.nbg-shell button.nbg-item:hover { background: rgba(70, 120, 200, 0.15); color: #ffffff; }
+.nbg-shell button.nbg-item:hover { background: rgba(var(--nbg-hover), 0.15); color: #ffffff; }
 .nbg-rank {
   font-size: 9px; color: var(--nbg-fg-faint); width: 15px; flex: 0 0 15px;
   font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
@@ -414,23 +414,23 @@
 .nbg-itemname { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nbg-itemdeg {
   font-size: 10px; color: var(--nbg-accent-text); font-variant-numeric: tabular-nums;
-  background: rgba(40, 70, 120, 0.5); border-radius: 4px; padding: 1px 5px; flex: 0 0 auto;
+  background: rgba(var(--nbg-chip), 0.5); border-radius: 4px; padding: 1px 5px; flex: 0 0 auto;
 }
 .nbg-itemtime { font-size: 9.5px; color: var(--nbg-fg-faint); white-space: nowrap; flex: 0 0 auto; }
 
 .nbg-guide-row { font-size: 10.5px; color: var(--nbg-fg-sub); line-height: 1.55; padding: 2px 0; }
 .nbg-guide-row kbd {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 9.5px; background: rgba(30, 55, 95, 0.65);
-  border: 1px solid rgba(110, 160, 255, 0.25); border-radius: 3px;
+  font-size: 9.5px; background: rgba(var(--nbg-chip), 0.65);
+  border: 1px solid rgba(var(--nbg-accent), 0.25); border-radius: 3px;
   padding: 0.5px 4px; color: var(--nbg-fg-body); margin-right: 4px;
 }
 
 /* Tooltip */
 .nbg-tip {
   position: absolute; left: 0; top: 0; z-index: 8; pointer-events: none;
-  background: rgba(8, 15, 28, 0.95);
-  border: 1px solid rgba(120, 180, 255, 0.35);
+  background: rgba(var(--nbg-top-b), 0.95);
+  border: 1px solid rgba(var(--nbg-accent-hi), 0.35);
   border-radius: 7px; padding: 7px 10px; max-width: 230px;
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
   will-change: transform;
@@ -690,6 +690,95 @@
   --nbg-bar-glow: 100,200,240;
 }
 
+
+
+/* 2027 新年限定：中国红 × 鎏金 */
+.nbg-shell[data-nbg-theme="newyear2027"] {
+  --nbg-bg: #1a0608;
+  --nbg-stage-bg: #1b0709;
+  --nbg-fg: #f8e7d6;
+  --nbg-fg-strong: #fff6ea;
+  --nbg-fg-body: #e6c8b0;
+  --nbg-fg-sub: #cfa98e;
+  --nbg-fg-dim: #b18d72;
+  --nbg-fg-faint: #94745d;
+  --nbg-accent-text: #ffd27a;
+  --nbg-accent: 255,196,84;
+  --nbg-accent-hi: 255,224,150;
+  --nbg-soft: 225,165,95;
+  --nbg-glow: 255,170,60;
+  --nbg-muted: 230,190,140;
+  --nbg-panel-a: 48,16,16;
+  --nbg-panel-b: 32,10,11;
+  --nbg-panel-deep: 26,8,9;
+  --nbg-top-a: 40,13,13;
+  --nbg-top-b: 24,7,8;
+  --nbg-input: 56,20,18;
+  --nbg-input-hi: 68,25,21;
+  --nbg-btn-bg: 66,24,20;
+  --nbg-btn-hover: 122,44,32;
+  --nbg-on-a: 206,62,46;
+  --nbg-on-b: 128,26,24;
+  --nbg-chip: 74,26,20;
+  --nbg-hover: 160,62,42;
+  --nbg-track: 120,52,36;
+  --nbg-live: 255,214,120;
+  --nbg-live-rgb: 255,225,150;
+  --nbg-live-text: #ffe08a;
+  --nbg-highlight: 255,214,110;
+  --nbg-primary-a: #d92b2b;
+  --nbg-primary-b: #8e1313;
+  --nbg-primary-ah: #ef4040;
+  --nbg-primary-bh: #a51b1b;
+  --nbg-bar-a: #e03a2f;
+  --nbg-bar-b: #ffd166;
+  --nbg-bar-c: #ff8f5a;
+  --nbg-bar-glow: 255,190,90;
+}
+
+/* 2027 新年限定 UI：顶部鎏金线、品牌金辉、节日徽标 */
+.nbg-shell[data-nbg-theme="newyear2027"]::before {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 20; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,214,120,0) 0%, rgba(255,214,120,0.85) 22%, rgba(255,120,90,0.92) 50%, rgba(255,214,120,0.85) 78%, rgba(255,214,120,0) 100%);
+  box-shadow: 0 0 12px rgba(255,190,90,0.55);
+}
+.nbg-shell[data-nbg-theme="newyear2027"] .nbg-top {
+  border-bottom-color: rgba(255,205,110,0.26);
+  box-shadow: 0 2px 22px rgba(255,150,60,0.10);
+}
+.nbg-shell[data-nbg-theme="newyear2027"] .nbg-live {
+  background: radial-gradient(circle at 35% 35%, #fff6d0, #ffd166 60%, #c98a1e);
+  box-shadow: 0 0 10px rgba(255,214,120,0.85);
+}
+.nbg-shell[data-nbg-theme="newyear2027"] .nbg-brand-t {
+  text-shadow: 0 0 16px rgba(255,200,90,0.55);
+  letter-spacing: 0.09em;
+}
+.nbg-shell[data-nbg-theme="newyear2027"] .nbg-btn.nbg-btn-on {
+  box-shadow: 0 0 12px rgba(255,190,85,0.35);
+}
+
+/* 节日徽标（仅新年主题显示） */
+.nbg-festive { display: none; }
+.nbg-shell[data-nbg-theme="newyear2027"] .nbg-festive {
+  display: inline-flex; align-items: center; gap: 5px;
+  margin-left: 4px; padding: 2px 9px 2px 8px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap;
+  color: #2a0a06;
+  background: linear-gradient(135deg, #ffe6a3 0%, #ffc857 48%, #f0a23a 100%);
+  border: 1px solid rgba(255,236,180,0.9);
+  border-radius: 999px;
+  box-shadow: 0 0 14px rgba(255,196,84,0.45), inset 0 1px 0 rgba(255,255,255,0.55);
+}
+.nbg-shell[data-nbg-theme="newyear2027"] .nbg-festive::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff8e0, #e0452c 65%, #8e1313);
+  box-shadow: 0 0 6px rgba(224,69,44,0.8);
+}
+@media (max-width: 1080px) {
+  .nbg-shell[data-nbg-theme="newyear2027"] .nbg-festive { display: none; }
+}
 
 /* 顶栏配色切换图标按钮 */
 .nbg-shell button.nbg-btn.nbg-btn-icon {

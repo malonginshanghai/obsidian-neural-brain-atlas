@@ -64,6 +64,7 @@ class BrainView extends ItemView {
             '<span class="nbg-live"></span>' +
             '<span class="nbg-brand-t">' + esc(t('top.brand')) + '</span>' +
             '<span class="nbg-brand-e">NEURAL BRAIN ATLAS</span>' +
+            '<span class="nbg-festive">' + esc(t('festive.greeting')) + '</span>' +
           '</div>' +
           '<div class="nbg-searchwrap">' +
             '<svg class="nbg-sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg>' +
@@ -193,6 +194,8 @@ class BrainView extends ItemView {
   _applyShellLocale() {
     const brand = this.contentEl.querySelector('.nbg-brand-t');
     if (brand) brand.textContent = t('top.brand');
+    const festive = this.contentEl.querySelector('.nbg-festive');
+    if (festive) festive.textContent = t('festive.greeting');
     if (this._searchEl) this._searchEl.setAttribute('placeholder', t('top.searchPlaceholder'));
     const top = this.contentEl.querySelector('.nbg-top');
     if (top) {
